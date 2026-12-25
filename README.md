@@ -2,7 +2,7 @@
 
 Two websites each receive **120 requests in ten minutes**. One needs a closer look. How would you tell which one?
 
-In this learning project you’ll start with a small comparison and work up to a system that reviews traffic over time. A web application firewall (WAF) examines requests to a web application. *Stateful* means it remembers earlier activity. MyAutoWAF starts in alert-only mode. You’ll work with made-up traffic on your own computer.
+In this learning project you’ll start with a small comparison and work up to a system that reviews traffic over time. A web application firewall (WAF) examines requests to a web application. *Stateful* means it remembers earlier activity. MyAutoWAF starts in alert-only mode. You’ll work with made-up traffic on your own computer, creating the lab and application files step by step as you go.
 
 ## Start here · Your first decision in five minutes
 

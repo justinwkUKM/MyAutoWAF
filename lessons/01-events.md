@@ -46,13 +46,13 @@ Think of a ticket number that starts over at every shop. Which two fields identi
 
 - [ ] I can identify an event without using its status or time as its ID.
 
-## 2. Prepare your workspace on macOS
+## 2. Prepare your workspace
 
 **Key idea** — Project dependencies and local secrets have different lifetimes from source code.
 
 Use Python 3.12 or later, a running Docker engine with Docker Compose, and OpenSSL. Docker runs PostgreSQL locally. A Python virtual environment keeps this project's packages separate from your other projects. Port 55432 should be free.
 
-Open Terminal in the MyAutoWAF repository, in the folder containing the README and the `lessons` directory. If you cloned it under Documents, run `cd ~/Documents/MyAutoWAF`. Otherwise, use your actual clone location. Run all eight lessons from this folder and save each named file alongside the README.
+Open a terminal (macOS, Linux or WSL) in the MyAutoWAF repository, in the folder containing the README and the `lessons` directory. If you cloned it under Documents, run `cd ~/Documents/MyAutoWAF`. Otherwise, use your actual clone location. Run all eight lessons from this folder and save each named file alongside the README.
 
 **How to read the examples** — Copy each shell block as a whole, including the line containing only `PY` or `SQL` when present. Those lines tell the shell where a small program ends. When a step says “Save as”, put that block in a plain text file with the exact name shown.
 
@@ -129,7 +129,7 @@ docker compose exec -T db psql -U lab -d myautowaf -c 'SELECT current_database()
 
 Expect `myautowaf` and `lab`. If startup fails, check `docker compose logs db`. If port 55432 is busy, change the host port in both `compose.yaml` and `demo.py`.
 
-**Practice 1.3 · Worked example** — The port mapping has a host side and a container side. The Mac uses 55432 to reach PostgreSQL on 5432 inside the container.
+**Practice 1.3 · Worked example** — The port mapping has a host side and a container side. Your machine uses 55432 to reach PostgreSQL on 5432 inside the container.
 
 1. **Easy** — Run `docker compose ps db`. Find the host address and published port.
 2. **Moderate** — Use the connection check above with `SELECT current_database(), 2 + 3 AS result;`. Predict the two values.
@@ -155,7 +155,7 @@ Ask where each client runs. The host and the container have separate port number
 
 </details>
 
-- [ ] I can trace a connection from the Mac to the correct database.
+- [ ] I can trace a connection from your machine to the correct database.
 
 ## 4. Save a week of practice events
 
