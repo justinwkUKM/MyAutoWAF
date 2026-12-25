@@ -72,7 +72,7 @@ GROUP BY zone, bucket ORDER BY zone, bucket
 def report():
     groups = {}
     with psycopg.connect(host="127.0.0.1", port=55432,
-                         dbname="autowaf", user="lab",
+                         dbname="myautowaf", user="lab",
                          password=os.environ["POSTGRES_PASSWORD"]) as db:
         for zone, ts, total, errors in db.execute(query):
             groups.setdefault(zone, []).append((ts, total, errors))
@@ -137,7 +137,7 @@ def test_zone_baselines():
 Only source the local `.env` file you created. If you stopped PostgreSQL after stage 2, run `docker compose up -d --wait db` first. Repeat the import to check that counts stay fixed.
 
 ```bash
-docker compose exec -T db psql -v ON_ERROR_STOP=1 -U lab -d autowaf < tutorial.sql
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U lab -d myautowaf < tutorial.sql
 source .env
 export POSTGRES_PASSWORD
 python demo.py

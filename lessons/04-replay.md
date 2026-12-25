@@ -72,7 +72,7 @@ FROM candidates GROUP BY rule ORDER BY rule;
 Run the file against the stage 1 database. Read across each row. The first count is suspicious requests selected now, the second is other requests selected now, and the last two are matches and total requests from the earlier week.
 
 ```bash
-docker compose exec -T db psql -v ON_ERROR_STOP=1 -U lab -d autowaf < replay.sql
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U lab -d myautowaf < replay.sql
 ```
 
 ```text

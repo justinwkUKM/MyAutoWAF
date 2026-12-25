@@ -12,7 +12,7 @@ Start in the project folder. Resume the stage 1 database if you stopped it. Seve
 
 ```bash
 docker compose up -d --wait db
-docker compose exec -T db psql -U lab -d autowaf <<'SQL'
+docker compose exec -T db psql -U lab -d myautowaf <<'SQL'
 WITH windows AS (
     SELECT zone, date_bin('10 minutes', ts,
            timestamptz '2026-01-01 00:00+00') AS start_time,
@@ -61,7 +61,7 @@ Pair adjacent ten-minute buckets, then decide what to do with the one left over.
 **Key idea** — Time boundaries and denominators determine whether counts can be compared.
 
 ```bash
-docker compose exec -T db psql -U lab -d autowaf <<'SQL'
+docker compose exec -T db psql -U lab -d myautowaf <<'SQL'
 SELECT zone, date_bin('10 minutes', ts,
        timestamptz '2026-01-01 00:00+00') AS start_time,
        count(*) AS requests,

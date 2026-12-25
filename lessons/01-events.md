@@ -56,26 +56,12 @@ Open Terminal in the MyAutoWAF repository, in the folder containing the README a
 
 **How to read the examples** — Copy each shell block as a whole, including the line containing only `PY` or `SQL` when present. Those lines tell the shell where a small program ends. When a step says “Save as”, put that block in a plain text file with the exact name shown.
 
-The setup appends only missing entries to `.gitignore`. The last command creates a random local password for a new lab. If you already have a `.env` file, add `POSTGRES_PASSWORD` only if it is missing. Keep the same password when reconnecting to an existing database volume.
+The repository’s `.gitignore` already excludes `.venv/`, `.env` and `__pycache__/`. The last command creates a random local password for a new lab. If you already have a `.env` file, add `POSTGRES_PASSWORD` only if it is missing. Keep the same password when reconnecting to an existing database volume.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install "psycopg[binary]>=3.2,<4" pytest
-python - <<'PY'
-from pathlib import Path
-
-path = Path(".gitignore")
-existing = path.read_bytes() if path.exists() else b""
-rules = existing.splitlines()
-missing = [r for r in (b".venv/", b".env", b"__pycache__/") if r not in rules]
-if missing:
-    newline = b"\r\n" if b"\r\n" in existing else b"\n"
-    with path.open("ab") as out:
-        if existing and not existing.endswith(b"\n"):
-            out.write(newline)
-        out.write(newline.join(missing) + newline)
-PY
 test -e .env || (umask 077 && openssl rand -hex 24 | sed 's/^/POSTGRES_PASSWORD=/' > .env)
 ```
 
@@ -83,14 +69,14 @@ test -e .env || (umask 077 && openssl rand -hex 24 | sed 's/^/POSTGRES_PASSWORD=
 
 1. **Easy** — Run `python --version` after activation. Check it against the minimum version.
 2. **Moderate** — Run `python -c 'import sys; print(sys.prefix)'` and check the last folder in the result.
-3. **Challenge** — In a scratch folder, start a `.gitignore` with the single line `notes/`. Run only the Python block that updates ignore rules twice. Compare the results.
+3. **Challenge** — Run `git check-ignore -v .env .venv/ __pycache__/` to see which rules match, then run the same command on `README.md`. Predict both results first.
 
 **Knowledge check** — Why keep `.env` out of version control?
 
 <details>
 <summary>Hint · 1.2</summary>
 
-Use `pwd` to check the folder. Compare only the ignore file. Leave your password file closed.
+Use `pwd` to check the folder and `git check-ignore -v` to see which `.gitignore` line matches each path. Leave your password file closed.
 
 </details>
 
@@ -99,13 +85,13 @@ Use `pwd` to check the folder. Compare only the ignore file. Leave your password
 
 1. **Easy** — The version should be 3.12 or newer. If it is older, select a supported interpreter before creating the environment.
 2. **Moderate** — The path ends in the project’s `.venv`. A system path usually means you skipped activation.
-3. **Challenge** — The file still contains `notes/`, followed by `.venv/`, `.env` and `__pycache__/` exactly once each. The second run adds nothing.
+3. **Challenge** — `.env`, `.venv/` and `__pycache__/` each print their matching line in `.gitignore`. `README.md` prints nothing because it is not ignored.
 
 **Knowledge check** — It contains a local secret. Ignoring the file prevents accidental inclusion as a new file. Already tracked files need separate handling.
 
 </details>
 
-- [ ] I can confirm the interpreter path and preserve existing ignore rules.
+- [ ] I can confirm the interpreter path and verify that local secrets and caches are ignored.
 
 ## 3. Start PostgreSQL
 
@@ -118,7 +104,7 @@ services:
   db:
     image: postgres:17-alpine
     environment:
-      POSTGRES_DB: autowaf
+      POSTGRES_DB: myautowaf
       POSTGRES_USER: lab
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     ports:
@@ -126,7 +112,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U lab -d autowaf"]
+      test: ["CMD-SHELL", "pg_isready -U lab -d myautowaf"]
       interval: 2s
       timeout: 3s
       retries: 20
@@ -138,10 +124,10 @@ Start the database and check the connection. [Docker Compose’s wait option](ht
 
 ```bash
 docker compose up -d --wait db
-docker compose exec -T db psql -U lab -d autowaf -c 'SELECT current_database(), current_user;'
+docker compose exec -T db psql -U lab -d myautowaf -c 'SELECT current_database(), current_user;'
 ```
 
-Expect `autowaf` and `lab`. If startup fails, check `docker compose logs db`. If port 55432 is busy, change the host port in both `compose.yaml` and `demo.py`.
+Expect `myautowaf` and `lab`. If startup fails, check `docker compose logs db`. If port 55432 is busy, change the host port in both `compose.yaml` and `demo.py`.
 
 **Practice 1.3 · Worked example** — The port mapping has a host side and a container side. The Mac uses 55432 to reach PostgreSQL on 5432 inside the container.
 
@@ -162,7 +148,7 @@ Ask where each client runs. The host and the container have separate port number
 <summary>Solutions and reasoning · 1.3</summary>
 
 1. **Easy** — The mapping starts with `127.0.0.1:55432`. That address is the local machine.
-2. **Moderate** — Expect `autowaf` and `5`. A successful query checks more than a running container.
+2. **Moderate** — Expect `myautowaf` and `5`. A successful query checks more than a running container.
 3. **Challenge** — Change the mapping to `127.0.0.1:55433:5432` and Python to port 55433. The SQL check runs inside the container and stays the same.
 
 **Knowledge check** — No. The health check tests database readiness. The SQL setup creates the table later.
@@ -210,7 +196,7 @@ ON CONFLICT (zone, event_id) DO NOTHING;
 Run this command twice. The `<` sends the SQL file to PostgreSQL.
 
 ```bash
-docker compose exec -T db psql -v ON_ERROR_STOP=1 -U lab -d autowaf < tutorial.sql
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U lab -d myautowaf < tutorial.sql
 ```
 
 The first run should show `INSERT 0 141360`. The second should show `INSERT 0 0`. Notices about existing tables are expected.
@@ -250,7 +236,7 @@ Write out the first two IDs of the next window. A skipped row can mean a collisi
 Read the query from the middle out. `FROM` picks the table, `WHERE` chooses rows, `SELECT` lists the columns to display and `ORDER BY` sorts the result. Try reading it aloud as “Show me event 1 for each site.”
 
 ```bash
-docker compose exec -T db psql -U lab -d autowaf <<'SQL'
+docker compose exec -T db psql -U lab -d myautowaf <<'SQL'
 SELECT zone, event_id, ts, status, cohort
 FROM tutorial.events
 WHERE event_id = 1
@@ -298,7 +284,7 @@ Filter inside the count if you want to retain sites without matches. An outer WH
 
 On the first pass, do the paper exercises and save the mini-project below. Return to implement the application after stage 4. Keep the tutorial dataset intact. First implement steps 1–3 and verify duplicate handling. Add the proxy only after the importer works. A reverse proxy sits between a visitor and the application that answers the request, called the origin.
 
-1. Keep the `tutorial` schema for the example. Create a separate `autowaf` schema for the application. Set up SQLAlchemy with the [Psycopg driver](https://docs.sqlalchemy.org/en/20/dialects/postgresql.html#module-sqlalchemy.dialects.postgresql.psycopg) and use Alembic to version schema changes. Load credentials from the environment.
+1. Keep the `tutorial` schema for the example. Create a separate `myautowaf` schema for the application. Set up SQLAlchemy with the [Psycopg driver](https://docs.sqlalchemy.org/en/20/dialects/postgresql.html#module-sqlalchemy.dialects.postgresql.psycopg) and use Alembic to version schema changes. Load credentials from the environment.
 2. Create `zones` and `http_logs`. Give each protected site a zone ID. Make `(zone_id, event_id)` unique and index `(zone_id, ts)`. Store UTC timestamps, method, normalized route, status, duration and a synthetic client ID. Add optional network number (ASN), TLS fingerprint (JA4), browser family and verified-bot status. Keep missing values distinct from known values.
 3. Build a seeded generator for two fictional sites with seven normal days and an eighth day of labeled incidents. Include a promotion, a broken deployment and a known crawler. Import JSON Lines in batches, count duplicates and report invalid rows. Keep grading labels separate. Exclude bodies, credentials, cookies, raw query strings and authorization headers.
 4. Bind the observe-only FastAPI proxy to loopback and configure a fixed local toy origin. Give the origin routes for `/`, `/products/{id}`, `/login` and `/password-reset`. Have missing admin and backup routes return `404`.
