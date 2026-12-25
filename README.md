@@ -4,6 +4,8 @@ Two websites each receive **120 requests in ten minutes**. One needs a closer lo
 
 In this learning project you’ll start with a small comparison and work up to a system that reviews traffic over time. A web application firewall (WAF) examines requests to a web application. *Stateful* means it remembers earlier activity. MyAutoWAF starts in alert-only mode. You’ll work with made-up traffic on your own computer, creating the lab and application files step by step as you go.
 
+![Stateless WAF vs. Stateful WAF comic](assets/comic-stateless-vs-stateful.jpg)
+
 ## Start here · Your first decision in five minutes
 
 No installation needed. A **window** is a period of time. Each number below counts requests in one ten-minute window. A **zone** is one site.
@@ -42,7 +44,11 @@ Tick the skill checkbox only when you can explain your result. The hint numbers 
 
 ## How the eight stages connect
 
-MyAutoWAF starts in **alert-only mode** and never modifies live traffic. Each stage adds one layer on top of PostgreSQL:
+MyAutoWAF starts in **alert-only mode** and never modifies live traffic. Before recommending any rule to a reviewer, it replays the rule against seven days of saved traffic to protect ordinary users:
+
+![Broad Rule vs. Narrow Rule with 7-Day Replay comic](assets/comic-rule-replay.jpg)
+
+Each stage adds one layer on top of PostgreSQL:
 
 ```mermaid
 flowchart LR
