@@ -2,7 +2,7 @@
 
 Easy · [MyAutoWAF learning project](../README.md)
 
-**Goal** — Read a single event, then explain how the database keeps repeat imports from counting it twice.
+**Goal** — Start a local PostgreSQL database, import a week of synthetic web requests twice, and see firsthand how `(zone, event_id)` stops duplicate imports from inflating counts.
 
 ## Before you start · The big picture
 
@@ -19,59 +19,34 @@ flowchart LR
     C --> D["2 saved rows (duplicate skipped)"]
 ```
 
-## 1. Read one request before installing anything
+## What you need
 
-**Key idea** — An event ID is meaningful within the site that issued it.
+- **Docker** (running) with Docker Compose
+- **Python 3.12+** and **OpenSSL**
+- **Port `55432`** free on your machine
+- Open a terminal (macOS, Linux, or WSL) in the `MyAutoWAF` repository root (the folder containing `README.md` and `lessons/`).
 
-Imagine a visitor opening a product page. The browser asks for a page and the website replies. An **event** records that exchange.
+> **Tip:** Copy each `bash` block as a whole (including lines containing only `SQL` when present). Save any lab notes in `practice/lesson-01/`.
 
-| Site | Event ID | Time in UTC | Status | Group |
+---
+
+## Step 1 · Read one event
+
+Every HTTP request and response between a browser and a website is recorded as one **event** row:
+
+| Site (`zone`) | Event ID (`event_id`) | Time in UTC (`ts`) | Status (`status`) | Group (`cohort`) |
 | --- | ---: | --- | ---: | --- |
-| shop.test | 1 | 2026-01-01 00:00:01 | 200 | regular |
+| `shop.test` | `1` | `2026-01-01 00:00:01` | `200` | `regular` |
 
-A status of `200` means success. A `404` means the requested page was missing. One missing page can be an ordinary broken link. In this exercise we will count how often that happens. The group is a synthetic label used later for replay.
+- **`zone` + `event_id`** together uniquely identify the request (`shop.test` event `1` and `docs.test` event `1` are two different events).
+- **`status`** is the HTTP response code (`200` = OK, `404` = page not found). A single `404` does **not** prove an attack—it could just be an old bookmark.
+- **`cohort`** is a synthetic label we will use in Stage 4 to compare rules.
 
-**Predict.** If the same event arrives twice, how many rows should we save? What if another site also has an event numbered 1?
+---
 
-**Practice 1.1 · Worked example** — One row represents one exchange. A shop request at 09:00 and a second at 09:01 are two events even if they return the same status.
+## Step 2 · Set up Python and your local password
 
-1. **Easy** — Circle the field that tells you whether event 1 succeeded.
-2. **Moderate** — Count distinct events in `shop/7`, `shop/7`, `docs/7` and `shop/8`. Here the number is the event ID.
-3. **Challenge** — Sketch two events that have the same status and time but must both be retained. Explain how to tell them apart.
-
-**Knowledge check** — Does a single 404 prove abuse?
-
-<details>
-<summary>Hint · 1.1</summary>
-
-Think of a ticket number that starts over at every shop. Which two fields identify the ticket?
-
-</details>
-
-<details>
-<summary>Solutions and reasoning · 1.1</summary>
-
-1. **Easy** — Status 200 records a successful response.
-2. **Moderate** — There are three. Only the second `shop/7` repeats a site and an ID.
-3. **Challenge** — For example, `shop/8` and `shop/9` both returned 200 at 09:02. Different IDs preserve the two exchanges.
-
-**Knowledge check** — No. An outdated bookmark can also produce a missing-page response.
-
-</details>
-
-- [ ] I can identify an event without using its status or time as its ID.
-
-## 2. Prepare your workspace
-
-**Key idea** — Project dependencies and local secrets have different lifetimes from source code.
-
-Use Python 3.12 or later, a running Docker engine with Docker Compose, and OpenSSL. Docker runs PostgreSQL locally. A Python virtual environment keeps this project's packages separate from your other projects. Port 55432 should be free.
-
-Open a terminal (macOS, Linux or WSL) in the MyAutoWAF repository, in the folder containing the README and the `lessons` directory. If you cloned it under Documents, run `cd ~/Documents/MyAutoWAF`. Otherwise, use your actual clone location. Run all eight lessons from this folder and save each named file alongside the README.
-
-**How to read the examples** — Copy each shell block as a whole, including the line containing only `PY` or `SQL` when present. Those lines tell the shell where a small program ends. When a step says “Save as”, put that block in a plain text file with the exact name shown.
-
-The repository’s `.gitignore` already excludes `.venv/`, `.env` and `__pycache__/`. The last command creates a random local password for a new lab. If you already have a `.env` file, add `POSTGRES_PASSWORD` only if it is missing. Keep the same password when reconnecting to an existing database volume.
+Run these commands from the `MyAutoWAF` root folder to create an isolated virtual environment, install `psycopg` and `pytest`, and generate a random local database password in `.env`:
 
 ```bash
 python3 -m venv .venv
@@ -80,39 +55,21 @@ python -m pip install "psycopg[binary]>=3.2,<4" pytest
 test -e .env || (umask 077 && openssl rand -hex 24 | sed 's/^/POSTGRES_PASSWORD=/' > .env)
 ```
 
-**Practice 1.2 · Worked example** — A virtual environment selects which Python runs your code. For instance, activating this one should put `.venv/bin` on your command search path.
+**Verify Step 2:**
 
-1. **Easy** — Run `python --version` after activation. Check it against the minimum version.
-2. **Moderate** — Run `python -c 'import sys; print(sys.prefix)'` and check the last folder in the result.
-3. **Challenge** — Run `git check-ignore -v .env .venv/ __pycache__/` to see which rules match, then run the same command on `README.md`. Predict both results first.
+```bash
+python --version
+git check-ignore -v .env .venv/
+```
 
-**Knowledge check** — Why keep `.env` out of version control?
+- Expect Python `3.12` or newer.
+- Expect `.gitignore` to match both `.env` and `.venv/` so your local password is never committed to Git.
 
-<details>
-<summary>Hint · 1.2</summary>
+---
 
-Use `pwd` to check the folder and `git check-ignore -v` to see which `.gitignore` line matches each path. Leave your password file closed.
+## Step 3 · Create `compose.yaml` and start PostgreSQL
 
-</details>
-
-<details>
-<summary>Solutions and reasoning · 1.2</summary>
-
-1. **Easy** — The version should be 3.12 or newer. If it is older, select a supported interpreter before creating the environment.
-2. **Moderate** — The path ends in the project’s `.venv`. A system path usually means you skipped activation.
-3. **Challenge** — `.env`, `.venv/` and `__pycache__/` each print their matching line in `.gitignore`. `README.md` prints nothing because it is not ignored.
-
-**Knowledge check** — It contains a local secret. Ignoring the file prevents accidental inclusion as a new file. Already tracked files need separate handling.
-
-</details>
-
-- [ ] I can confirm the interpreter path and verify that local secrets and caches are ignored.
-
-## 3. Start PostgreSQL
-
-**Key idea** — The same database is reached differently from the host and from inside its container.
-
-Save as `compose.yaml`. The port is bound to the local machine. The `lab` account owns the disposable tutorial database. Use a separate, restricted application role when you build the API.
+Create a file named `compose.yaml` in the `MyAutoWAF` root folder with this exact content:
 
 ```yaml
 services:
@@ -135,50 +92,32 @@ volumes:
   pgdata: {}
 ```
 
-Start the database and check the connection. [Docker Compose’s wait option](https://docs.docker.com/reference/cli/docker/compose/up/) waits for the configured health check.
+Start PostgreSQL and test the connection:
 
 ```bash
 docker compose up -d --wait db
 docker compose exec -T db psql -U lab -d myautowaf -c 'SELECT current_database(), current_user;'
 ```
 
-Expect `myautowaf` and `lab`. If startup fails, check `docker compose logs db`. If port 55432 is busy, change the host port in both `compose.yaml` and `demo.py`.
+**Expected output:**
 
-**Practice 1.3 · Worked example** — The port mapping has a host side and a container side. Your machine uses 55432 to reach PostgreSQL on 5432 inside the container.
+```text
+ current_database | current_user
+------------------+--------------
+ myautowaf        | lab
+(1 row)
+```
 
-1. **Easy** — Run `docker compose ps db`. Find the host address and published port.
-2. **Moderate** — Use the connection check above with `SELECT current_database(), 2 + 3 AS result;`. Predict the two values.
-3. **Challenge** — On paper, move the host port to 55433. List what changes in Compose, the later Python client and the in-container SQL check.
+> **Troubleshooting:** If startup fails, run `docker compose logs db`. If port `55432` is already in use, change `"127.0.0.1:55432:5432"` to another port (such as `55433`) and use the same port in `demo.py` in Lesson 3.
 
-**Knowledge check** — Does a healthy database guarantee the events table exists?
+---
 
-<details>
-<summary>Hint · 1.3</summary>
+## Step 4 · Create `tutorial.sql` and import events twice
 
-Ask where each client runs. The host and the container have separate port numbers.
+Create a file named `tutorial.sql` in the `MyAutoWAF` root folder. It creates the `tutorial.events` table with `PRIMARY KEY (zone, event_id)` and inserts **7 days of normal history (1,008 ten-minute windows) plus 1 observation window on Day 8**:
 
-</details>
-
-<details>
-<summary>Solutions and reasoning · 1.3</summary>
-
-1. **Easy** — The mapping starts with `127.0.0.1:55432`. That address is the local machine.
-2. **Moderate** — Expect `myautowaf` and `5`. A successful query checks more than a running container.
-3. **Challenge** — Change the mapping to `127.0.0.1:55433:5432` and Python to port 55433. The SQL check runs inside the container and stays the same.
-
-**Knowledge check** — No. The health check tests database readiness. The SQL setup creates the table later.
-
-</details>
-
-- [ ] I can trace a connection from your machine to the correct database.
-
-## 4. Save a week of practice events
-
-**Key idea** — A repeatable import needs a stable identity for every event.
-
-A **table** stores rows. The primary key, `(zone, event_id)`, identifies a row using two values together. Find that line in the SQL. Then find `ON CONFLICT` at the end, which skips duplicates. The generator creates the rows for you. You can revisit how it works later.
-
-Save as `tutorial.sql`. There are 1,008 ten-minute windows in seven days. Window 1,009 is the observation period. The shop jumps from 20 requests to 120, including 100 missing-page responses. The docs site stays at 120 successful requests. No requests leave your computer.
+- `docs.test`: `120` requests (`200`) in every window.
+- `shop.test`: `20` requests (`200`) in every historical window, jumping to `120` requests (`100` of them `404`s) in the final window.
 
 ```sql
 CREATE SCHEMA IF NOT EXISTS tutorial;
@@ -208,47 +147,26 @@ CROSS JOIN LATERAL generate_series(1,
 ON CONFLICT (zone, event_id) DO NOTHING;
 ```
 
-Run this command twice. The `<` sends the SQL file to PostgreSQL.
+Run the import **twice** in a row:
 
 ```bash
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U lab -d myautowaf < tutorial.sql
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U lab -d myautowaf < tutorial.sql
 ```
 
-The first run should show `INSERT 0 141360`. The second should show `INSERT 0 0`. Notices about existing tables are expected.
+**Expected output:**
+- **First run:** `INSERT 0 141360` (`1008 × (20 + 120) + 120 + 120 = 141,360` rows).
+- **Second run:** `INSERT 0 0` (notices about existing tables are normal).
 
-**Practice 1.4 · Worked example** — The generator numbers windows from zero. In window 2, request 5 gets ID `2 × 1000 + 5 = 2005`.
+**Why this matters:** Because every row is keyed by `(zone, event_id)` and the insert uses `ON CONFLICT (zone, event_id) DO NOTHING`, retrying the same import never double-counts traffic.
 
-1. **Easy** — Calculate the ID for request 12 of window 3.
-2. **Moderate** — Reconstruct the first import count using 1,008 earlier windows and one final window.
-3. **Challenge** — Suppose one zone generated 1,001 events in window 0. Find a conflicting ID in window 1 and propose a safer ID scheme.
+---
 
-**Knowledge check** — Why must a retry reuse the original ID?
+## Step 5 · Query your saved events
 
-<details>
-<summary>Hint · 1.4</summary>
+Run these three short queries in order to verify how `zone` and `event_id` behave.
 
-Write out the first two IDs of the next window. A skipped row can mean a collision as well as a retry.
-
-</details>
-
-<details>
-<summary>Solutions and reasoning · 1.4</summary>
-
-1. **Easy** — `3012`. The number before the last three digits identifies the window in this fixture.
-2. **Moderate** — `1008 × (20 + 120) + 120 + 120 = 141360` rows.
-3. **Challenge** — Window 0 request 1001 and window 1 request 1 both yield 1001. Use a stable source event ID or keep the zone, window and sequence as separate key fields.
-
-**Knowledge check** — A new ID would make the database treat the retry as another request.
-
-</details>
-
-- [ ] I can explain both the first import count and the empty second import.
-
-## 5. Find event 1
-
-**Key idea** — A query should preserve the population you want to measure.
-
-Read the query from the middle out. `FROM` picks the table, `WHERE` chooses rows, `SELECT` lists the columns to display and `ORDER BY` sorts the result. Try reading it aloud as “Show me event 1 for each site.”
+### 5a. Find event `1` on both sites
 
 ```bash
 docker compose exec -T db psql -U lab -d myautowaf <<'SQL'
@@ -259,198 +177,118 @@ ORDER BY zone;
 SQL
 ```
 
-Expect two rows, one each for `docs.test` and `shop.test`. Both have status 200. The same ID is valid on two different sites. Importing a second copy for the same site adds nothing.
+**Expected:** 2 rows — one for `docs.test` and one for `shop.test`, both status `200`. The same `event_id` is valid on two different sites.
 
-**Try it.** Change the filter to `WHERE event_id = 21`. The shop normally has 20 requests per window. Predict which site will appear, then run the query. Only the docs site should appear.
+### 5b. Find event `21` (docs only)
 
-**Practice 1.5 · Worked example** — A filter narrows the rows you inspect. For example, `WHERE zone = 'shop.test' AND event_id = 1` should return one row. Run the exercises by editing the SELECT statement inside the shell block above.
+```bash
+docker compose exec -T db psql -U lab -d myautowaf <<'SQL'
+SELECT zone, event_id, ts, status, cohort
+FROM tutorial.events
+WHERE event_id = 21
+ORDER BY zone;
+SQL
+```
 
-1. **Easy** — Find the status of shop event 20.
-2. **Moderate** — Find event 1008021 on both sites. Compare status and group.
-3. **Challenge** — Replace the whole query with one that counts missing pages by site, including sites with zero missing pages.
+**Expected:** 1 row (`docs.test` only), because `shop.test` normally has only 20 requests per window.
 
-**Knowledge check** — Why does sorting by site help the comparison?
+### 5c. Count `404` missing pages per site (keeping zeros visible)
+
+```bash
+docker compose exec -T db psql -U lab -d myautowaf <<'SQL'
+SELECT zone,
+       count(*) AS total_requests,
+       count(*) FILTER (WHERE status = 404) AS missing_pages
+FROM tutorial.events
+GROUP BY zone
+ORDER BY zone;
+SQL
+```
+
+**Expected:**
+- `docs.test`: `121080` total, `0` missing pages
+- `shop.test`: `20280` total, `100` missing pages
+
+Using `FILTER (WHERE status = 404)` keeps `docs.test` visible with `0` instead of dropping it like an outer `WHERE status = 404` would.
+
+---
+
+## Step 6 · Mini-project: write a repeatable import receipt
+
+Save a tiny 4-line test file in `practice/lesson-01/events.jsonl` (3 valid rows with one duplicate, plus 1 invalid row missing `zone`):
+
+```bash
+mkdir -p practice/lesson-01
+cat <<'JSONL' > practice/lesson-01/events.jsonl
+{"zone":"shop.test","event_id":1,"status":200}
+{"zone":"docs.test","event_id":1,"status":200}
+{"zone":"shop.test","event_id":1,"status":200}
+{"event_id":2,"status":200}
+JSONL
+```
+
+Now create `practice/lesson-01/import-check.md` and record:
+1. Your expected receipt for **Run 1** into an empty table (`inserted`, `duplicate`, `invalid`).
+2. Your expected receipt for **Run 2** of the exact same file.
+3. One sentence explaining why a retry cannot inflate a site’s traffic count.
 
 <details>
-<summary>Hint · 1.5</summary>
+<summary>Check your expected receipts</summary>
 
-Filter inside the count if you want to retain sites without matches. An outer WHERE would remove their rows first.
+- **Run 1:** `2 inserted, 1 duplicate, 1 invalid` (total = 4)
+- **Run 2:** `0 inserted, 3 duplicates, 1 invalid` (total = 4)
+- **Why:** Invalid rows are rejected before checking keys, and valid retries match the existing `(zone, event_id)` key so they are skipped.
 
 </details>
 
+**Pausing the lab:** When you want to stop PostgreSQL, run `docker compose stop db`. Resume anytime with `docker compose up -d --wait db` (the `pgdata` volume keeps your data).
+
+---
+
+## Quick self-check (optional)
+
+Test yourself before moving to Lesson 2:
+
+1. How many distinct events are in `shop/7`, `shop/7`, `docs/7`, and `shop/8`?
+2. Why must a retry reuse its original `event_id` instead of generating a new one?
+3. Why did Step 5c use `count(*) FILTER (WHERE status = 404)` instead of `WHERE status = 404`?
+4. Why keep `.env` in `.gitignore`?
+5. Does a single `404` response prove an attack?
+
 <details>
-<summary>Solutions and reasoning · 1.5</summary>
+<summary>Answers & explanations</summary>
 
-1. **Easy** — Use `WHERE zone = 'shop.test' AND event_id = 20`. The result is 200.
-2. **Moderate** — Use `WHERE event_id = 1008021`. Docs returns `200, regular`. The shop returns `404, group-x`.
-3. **Challenge** — `SELECT zone, count(*) FILTER (WHERE status = 404) AS missing FROM tutorial.events GROUP BY zone ORDER BY zone;` returns 0 for docs and 100 for the shop.
-
-**Knowledge check** — It makes the output order predictable. It does not change the counts.
+1. **Three** (`shop/7`, `docs/7`, `shop/8`). Only the second `shop/7` repeats both site and ID.
+2. A new ID would make PostgreSQL treat the retry as a brand-new request and double-count it.
+3. An outer `WHERE status = 404` removes `docs.test` completely; `FILTER` keeps `docs.test` in the output with a count of `0`.
+4. `.env` holds your local `POSTGRES_PASSWORD` secret and should never be committed to Git.
+5. **No.** A broken link or outdated bookmark can produce a `404` on its own.
 
 </details>
 
-- [ ] I can write a query that keeps a zero count visible.
+- [ ] I ran `tutorial.sql` twice (`141360` then `0`) and verified event counts in PostgreSQL.
+- [ ] I saved my import receipt notes in `practice/lesson-01/import-check.md`.
 
-**Good stopping point.** Once you can explain why event 1 returned two rows, pause here or continue with the design exercises. To pause the lab, run `docker compose stop db`. Resume with `docker compose up -d --wait db`. The named volume keeps the history.
-
-## Project design · Build an importer, then a local observer
-
-**Key idea** — An import receipt must account for every submitted row, including rejected ones.
-
-On the first pass, do the paper exercises and save the mini-project below. Return to implement the application after stage 4. Keep the tutorial dataset intact. First implement steps 1–3 and verify duplicate handling. Add the proxy only after the importer works. A reverse proxy sits between a visitor and the application that answers the request, called the origin.
-
-1. Keep the `tutorial` schema for the example. Create a separate `myautowaf` schema for the application. Set up SQLAlchemy with the [Psycopg driver](https://docs.sqlalchemy.org/en/20/dialects/postgresql.html#module-sqlalchemy.dialects.postgresql.psycopg) and use Alembic to version schema changes. Load credentials from the environment.
-2. Create `zones` and `http_logs`. Give each protected site a zone ID. Make `(zone_id, event_id)` unique and index `(zone_id, ts)`. Store UTC timestamps, method, normalized route, status, duration and a synthetic client ID. Add optional network number (ASN), TLS fingerprint (JA4), browser family and verified-bot status. Keep missing values distinct from known values.
-3. Build a seeded generator for two fictional sites with seven normal days and an eighth day of labeled incidents. Include a promotion, a broken deployment and a known crawler. Import JSON Lines in batches, count duplicates and report invalid rows. Keep grading labels separate. Exclude bodies, credentials, cookies, raw query strings and authorization headers. *(To jump straight into building the importer, you can start with the repo’s [`scripts/generate_traffic.py`](../scripts/generate_traffic.py).)*
-4. Bind the observe-only FastAPI proxy to loopback and configure a fixed local toy origin. Give the origin routes for `/`, `/products/{id}`, `/login` and `/password-reset`. Have missing admin and backup routes return `404`.
-
-**Practice 1.6 · Worked example** — Treat import results like a receipt. If three rows contain two unique events and one retry, a useful receipt says “2 inserted, 1 duplicate, 0 invalid.”
-
-1. **Easy** — Write three sample event records with one repeated site and ID.
-2. **Moderate** — Add one record with no site. Predict the receipt for the first and second import into an initially empty application table.
-3. **Challenge** — Design a check that changing a grading label cannot change a stored traffic row.
-
-**Knowledge check** — Why keep the tutorial schema separate?
+---
 
 <details>
-<summary>Hint · 1.6</summary>
+<summary>Second-pass build spec (optional — return here after Stage 4)</summary>
 
-Validate a row before checking its key. A missing site is a data problem even on a retry.
+When you return after Stage 4 to build the full application importer and observe-only proxy, keep the `tutorial` schema intact and follow these architecture rules:
 
-</details>
+1. **Application schema (`myautowaf`):** Use SQLAlchemy with the [Psycopg driver](https://docs.sqlalchemy.org/en/20/dialects/postgresql.html#module-sqlalchemy.dialects.postgresql.psycopg) and Alembic migrations. Create `zones` and `http_logs` with unique `(zone_id, event_id)` and an index on `(zone_id, ts)`. Store UTC timestamps, method, normalized route, status, duration, synthetic client ID, and optional ASN, JA4, browser family, and verified-bot status (keeping `NULL`/unknown distinct from `false`).
+2. **Seeded JSONL importer:** Import JSON Lines in batches, returning `inserted`, `duplicate`, and `invalid` counts. Keep grading labels separate from traffic rows. *(You can start with the repo’s [`scripts/generate_traffic.py`](../scripts/generate_traffic.py).)*
+3. **Forwarding vs. allowlist logging:** Bind the observe-only FastAPI proxy to loopback in front of a local toy origin (`/`, `/products/{id}`, `/login`, `/password-reset`). Forward original headers, cookies, queries, and bodies untouched to the origin, while building telemetry strictly from an allowlist (normalized route templates only—never store raw URLs, query strings, bodies, cookies, credentials, or `Authorization` headers).
+4. **Simulated metadata (`X-Lab-*`):** Strip `X-Lab-*` headers before forwarding in every mode. Only in an explicitly enabled loopback simulation may `X-Lab-ASN`, `X-Lab-JA4`, and `X-Lab-Verified-Bot` be stored in separate `source=lab` fields; client assertions can never set trusted verified-bot status.
+5. **Fail-open observability:** Enqueue sanitized events without blocking origin responses. If PostgreSQL or the detector goes offline, keep forwarding to the origin, retry with the original `(zone_id, event_id)` from a bounded queue, count drops on overflow, and mark affected windows incomplete for baseline and replay.
 
-<details>
-<summary>Solutions and reasoning · 1.6</summary>
-
-1. **Easy** — One valid set is `(shop,1,200)`, `(docs,1,200)`, `(shop,1,200)` using site, ID and status.
-2. **Moderate** — First run has 2 inserted, 1 duplicate and 1 invalid. The second has 0 inserted, 3 duplicates and 1 invalid.
-3. **Challenge** — Import into two clean test datasets with identical events and different answer keys. Compare the sorted normalized rows without ingestion timestamps. Both sets must match.
-
-**Knowledge check** — You can rebuild application tables without changing the examples used to check your work.
-
-</details>
-
-- [ ] I can account for every input row as inserted, duplicate or invalid.
-
-### Forwarding and logging
-
-**Key idea** — Forwarding and observation serve different purposes and need different fields.
-
-Forward the original method, path, query string, body, cookies and authorization to the configured origin. Preserve the origin's response status and body. Build a separate event from an allowlist of fields in step 2. Use route templates such as `/products/{id}` and a fixed label for unmatched paths. Exclude raw URLs, query strings, bodies, cookies, credentials and authorization headers from the event, retry queue, access logs and error messages.
-
-**Practice 1.7 · Worked example** — Make two columns on paper for the origin and the event log. A toy request for `/products/42?colour=blue` reaches the origin with its query. The log stores `/products/{id}`.
-
-1. **Easy** — Place the response status and a dummy session cookie in the correct columns.
-2. **Moderate** — Write a safe row for a toy `GET /products/17?ref=demo` that returned 200. Include the method, route and status.
-3. **Challenge** — Plan a test with a unique dummy marker in each sensitive field. Where should you look for unintended copies?
-
-**Knowledge check** — Should redaction change what the toy origin receives?
-
-<details>
-<summary>Hint · 1.7</summary>
-
-Follow the two copies of the request separately. Consider what gets stored during a failure.
+**Acceptance checks:**
+- Re-importing the same file keeps counts fixed and changing grading labels leaves stored events identical.
+- Dummy markers in query, body, cookie, and `Authorization` reach the toy origin unchanged and never appear in logs, queues, or PostgreSQL.
+- `X-Lab-*` headers never reach the origin and never alter trusted fields.
+- Pausing PostgreSQL leaves origin responses working; recovery writes one row per retained event; queue overflow marks affected windows incomplete.
 
 </details>
-
-<details>
-<summary>Solutions and reasoning · 1.7</summary>
-
-1. **Easy** — The status can appear in telemetry and on the response. The incoming cookie goes to the origin only.
-2. **Moderate** — `GET`, `/products/{id}`, `200`. Neither 17 nor the raw query belongs in this route field.
-3. **Challenge** — Verify the markers at the toy origin. Check the event, retry queue, database, access log and error log for absence, including on a failed write.
-
-**Knowledge check** — No. Apply the allowlist while constructing telemetry and preserve application request semantics.
-
-</details>
-
-- [ ] I can separate forwarding checks from redaction checks.
-
-### Simulated metadata
-
-**Key idea** — A value’s source determines which decisions may rely on it.
-
-Ignore `X-Lab-*` headers by default and remove them before forwarding in every mode. Only an explicitly enabled, loopback-only simulation may read `X-Lab-ASN`, `X-Lab-JA4` and `X-Lab-Verified-Bot`. Validate their values, store them in separate simulation fields and mark their source as `lab`. Use them only in isolated fixture runs. A client assertion can never set trusted verified-bot status, grant an exemption or change a live decision. Leave trusted values unknown without a trusted source.
-
-**Practice 1.8 · Worked example** — A lab flag describes a fictional visitor. For example, a simulated bot value can be true while the trusted bot status remains unknown.
-
-1. **Easy** — With simulation off, record the expected result of receiving a lab header.
-2. **Moderate** — Sketch the stored fields for an explicitly enabled loopback simulation of a verified bot.
-3. **Challenge** — Write a test for an invalid simulated boolean and a second test for a valid one. What must stay identical?
-
-**Knowledge check** — Why is unknown different from false?
-
-<details>
-<summary>Hint · 1.8</summary>
-
-Keep the simulated, trusted and missing states distinct.
-
-</details>
-
-<details>
-<summary>Solutions and reasoning · 1.8</summary>
-
-1. **Easy** — Ignore and remove it. No simulated value is saved or forwarded.
-2. **Moderate** — Record `source=lab` and `simulated_verified_bot=true`. The trusted field remains unknown without independent verification.
-3. **Challenge** — The invalid value is rejected as metadata and the valid value stays in simulation fields. Neither changes origin headers, trusted status, forwarding or exemptions.
-
-**Knowledge check** — Unknown means no reliable observation was available. False means a trusted check returned a negative result.
-
-</details>
-
-- [ ] I can trace where a metadata value came from before using it.
-
-### When a dependency fails
-
-**Key idea** — A successful response and a successfully stored event are separate outcomes.
-
-Assign an event ID once and enqueue the sanitized event without waiting for a database write or a detection result. If PostgreSQL, the detector or an optional Redis worker goes offline, keep forwarding to the origin. Retry pending writes from a bounded queue with backoff, reusing the original `(zone_id, event_id)`. On overflow or retry exhaustion, count dropped events and mark affected windows incomplete for baseline and rule replay. Expose queue depth, failed writes and drops locally even during a database outage. Report origin failures separately.
-
-**Practice 1.9 · Worked example** — A bounded queue can fill. With room for two events and three arrivals during an outage, the observer can retain two and must account for one loss.
-
-1. **Easy** — A queue holds four events and already has three. Two more arrive with no writes. Count newly retained and dropped events.
-2. **Moderate** — A write succeeds but its acknowledgement is lost. Predict the stored row count after retrying the same key.
-3. **Challenge** — Draw a timeline for an outage spanning two windows, with a dropped event in each. Decide which windows can support a rule after recovery.
-
-**Knowledge check** — Should an unavailable detector change the origin response?
-
-<details>
-<summary>Hint · 1.9</summary>
-
-Distinguish a delayed event from a lost one. Check the time of the event as well as the time of the retry.
-
-</details>
-
-<details>
-<summary>Solutions and reasoning · 1.9</summary>
-
-1. **Easy** — One new event fits. One is dropped. Queue depth is four.
-2. **Moderate** — One row. The unique key prevents the retry from inserting a second copy.
-3. **Challenge** — Mark both incomplete and withhold any recommendation whose required history includes either gap. Replaying retained rows alone cannot replace dropped events.
-
-**Knowledge check** — No. Forwarding continues. Record the telemetry problem separately from origin availability.
-
-</details>
-
-- [ ] I can explain why an empty queue after recovery does not prove the history is complete.
-
-**Observer acceptance checks** — Run these after implementing the importer and proxy.
-
-- Import the same file twice. Counts stay fixed within each zone, and changing grading labels leaves analytics unchanged.
-- Send a toy request with distinct dummy values in the query, body, cookie and authorization header. Verify the origin receives them and returns the same result as a direct request. Verify none appear in logs, queued events or PostgreSQL.
-- Repeat a request with lab headers in both modes. Only the simulation records lab values. The origin receives no lab headers, and trusted status stays unchanged.
-- Pause each dependency in turn. Check that origin responses still arrive, retries produce one row per retained event after recovery, and forcing queue overflow makes the loss visible and prevents a rule recommendation for the incomplete period.
-
-## Mini-project · A repeatable import receipt
-
-Create a `practice/` folder (`mkdir -p practice`). Use the three example rows from exercise 1.6 and the row with no site. Put one JSON object per line in `practice/events.jsonl`, using `{"zone":"shop","event_id":1,"status":200}` as the pattern. Omit `zone` on the invalid row. Save the two import receipts in `practice/import-check.md`. Use fictional values only. Include a short field list showing what the observer may store. On the first pass, write the expected receipts by hand. These minimal examples test identity only. Add the remaining required fields before testing the full importer. When you build the importer, replace them with measured results.
-
-Use the valid events to explain which counts belong in each site’s history in lesson 2.
-
-**Completion checklist**
-
-- [ ] Verify the receipt balances on both runs and explain why the duplicate cannot raise a traffic count.
-- [ ] Save one prediction alongside the result and explain why they agreed or differed.
 
 ---
 
