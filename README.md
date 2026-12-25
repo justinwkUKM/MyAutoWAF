@@ -25,6 +25,8 @@ No installation needed. A **window** is a period of time. Each number below coun
 
 The shop received six times its usual traffic (120 ÷ 20). About 83% of its requests returned errors (100 ÷ 120). The docs site received its usual volume (120 ÷ 120) with zero errors. **Review the shop.** A broken deployment could also explain those errors, so the alert alone cannot establish an attack.
 
+![Per-site baseline comparison: Shop vs. Docs animation](assets/anim-02-baselines.gif)
+
 </details>
 
 **Change one thing.** Suppose the shop still has 120 requests but only 12 errors. Our first detector requires both a threefold increase and at least 50% errors. Would it still alert? Work out the new fraction, then check your prediction in stage 3.
