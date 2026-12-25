@@ -9,5 +9,9 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 
+# Generated lab data and learner notes
+generated/
+practice/
+
 # macOS
 .DS_Store

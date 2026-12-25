@@ -40,6 +40,30 @@ Tick the skill checkbox only when you can explain your result. The hint numbers 
 
 **Keep your work.** From the project directory, run `mkdir -p practice` once. Save your mini-projects there. Use one short entry per experiment with your prediction, observed result and explanation. Use fictional data and leave secrets out of your notes.
 
+## How the eight stages connect
+
+MyAutoWAF starts in **alert-only mode** and never modifies live traffic. Each stage adds one layer on top of PostgreSQL:
+
+```mermaid
+flowchart LR
+    subgraph S1["1 · Observe & Store"]
+        P["Observe-only proxy / JSONL importer"] --> DB[("PostgreSQL (myautowaf)")]
+    end
+    subgraph S23["2–3 · Baseline & Detect"]
+        DB --> W["10-min UTC windows & median/MAD baselines"]
+        W --> D["Anomaly candidates & grouped incidents"]
+    end
+    subgraph S45["4–5 · Replay & Review"]
+        D --> R["7-day historical rule replay & safety gates"]
+        R --> UI["Human review queue & audit log"]
+    end
+    subgraph S68["6–8 · Rank, Explain & Simulate (Offline)"]
+        D --> ML["Chronological ML ranker"]
+        R --> AI["Local LLM review + verified fallback"]
+        UI --> SIM["Offline temporary-rule simulator"]
+    end
+```
+
 ## Follow the eight stages
 
 | Stage | Level | What you’ll do |
@@ -61,6 +85,8 @@ Tick the skill checkbox only when you can explain your result. The hint numbers 
 - **Mini-projects.** Finish each lesson with a small piece of evidence. Your import receipt leads to a baseline worksheet, detector tests, a replay report, an incident file, a ranking scorecard, a review test set and a simulation log.
 - **Application build.** Treat the implementation assignments as a second pass. After stage 4, return to the importer and local proxy. Then build the remaining components in order. Keep simulated results separate from measurements.
 - **Data storage.** PostgreSQL is the primary database throughout. Keep traffic, detections, decisions and audit history there. The optional background workers come later.
+- **Synthetic traffic generator.** When you are ready for multi-attribute replay (stage 4) or multi-week ranking (stage 6), run [`scripts/generate_traffic.py`](scripts/generate_traffic.py) to create deterministic `events.jsonl` and separate `labels.jsonl` fixtures with promotions, broken deployments, verified crawlers, and labeled anomalies.
+- **Reference implementations.** After attempting the exercises on your own, you can compare your work against the reference code and test suite on the [`solutions`](https://github.com/justinwkUKM/MyAutoWAF/tree/solutions) branch.
 - **Requirements.** For the hands-on lab starting in stage 1, you need Docker with Docker Compose, Python 3.12 or later, and OpenSSL.
 
 The pace is yours. Budget roughly 6–10 days for the build assignments if you already know Python and SQL. Give yourself more time if either is new.
