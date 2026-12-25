@@ -6,7 +6,7 @@ Easy · [MyAutoWAF learning project](../README.md)
 
 ## Before you start · The big picture
 
-120 visitors in ten minutes is an ordinary lunch rush at the library (`docs.test`), but a sixfold surge at the corner shop (`shop.test`). To judge what is normal, you check each building’s own past logbook—and if the door counter was unplugged for ten minutes, you record a missing gap instead of writing "zero visitors."
+120 visits in ten minutes is an ordinary lunch rush at the library (`docs.test`), but a sixfold surge at the corner shop (`shop.test`). To judge what is normal, you check each building’s own past logbook—and if the door counter was unplugged for ten minutes, you record a missing gap instead of writing "zero visits."
 
 **Stateful baselines** group requests into half-open `[start, end)` time windows and use the **median** of complete past windows so a single unusual spike or outage gap cannot distort what "normal" means.
 

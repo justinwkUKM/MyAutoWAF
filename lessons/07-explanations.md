@@ -13,7 +13,7 @@ Suppose two assistants summarize the logbook for the manager. If they disagree, 
 ```mermaid
 flowchart LR
     E["Stored evidence"] --> V["Two local reviewers"]
-    V --> C{"Unanimous + exact schema match?"}
+    V --> C{"Unanimous alert + exact schema match?"}
     C -- "Yes" --> OK["Verified explanation"]
     C -- "No / Timeout" --> FB["Human review + template fallback"]
 ```
