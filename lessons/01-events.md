@@ -6,6 +6,8 @@ Easy · [MyAutoWAF learning project](../README.md)
 
 ## Before you start · The big picture
 
+![Idempotent event identity animation](../assets/anim-01-events.gif)
+
 Think of a corner shop (`shop.test`) and a public library (`docs.test`) that each hand out numbered paper tickets (`#1, #2, #3…`) at the door. If shop ticket `#7` gets scanned twice by mistake, the logbook must still count only one visit—yet library ticket `#7` is a completely different visit.
 
 In a stateful WAF, reliable telemetry starts with **idempotent event identity**: keying every stored row by `(site, event_id)` ensures retries never inflate traffic counts while keeping separate sites independent.

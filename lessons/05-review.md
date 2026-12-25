@@ -6,6 +6,8 @@ Moderate · [MyAutoWAF learning project](../README.md)
 
 ## Before you start · The big picture
 
+![Lesson 5 animation: Append-Only Review & Access Control](../assets/anim-05-review.gif)
+
 When the guard hands a report to the store manager, it lists only observed numbers ("120 visits, 100 turned away") without guessing why—the door lock might simply be jammed after morning repairs. Every decision (dismiss, reopen) is written in ink on a new line in the ledger, never erased.
 
 **Human-in-the-loop review** separates facts from speculation, enforces per-site read and review permissions on the server, and records every change in an **append-only audit log** with idempotent notifications.

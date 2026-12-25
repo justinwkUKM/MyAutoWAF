@@ -1,0 +1,62 @@
+<!doctype html>
+<html
+  lang="en"
+  data-composition-variables='[
+    {"id":"lessonLabel","type":"string","label":"Lesson badge","default":"LESSON 8"},
+    {"id":"title","type":"string","label":"Title","default":"Offline Timeline, Rollback & Restart"},
+    {"id":"bgColor","type":"color","label":"Canvas background","default":"#FAF6EE"},
+    {"id":"inkColor","type":"color","label":"Primary ink","default":"#1D2D44"}
+  ]'
+>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=960, height=540" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 960px;
+        height: 540px;
+        overflow: hidden;
+        background: var(--bgColor, #FAF6EE);
+      }
+      #root {
+        position: relative;
+        width: 960px;
+        height: 540px;
+        overflow: hidden;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="8"
+      data-width="960"
+      data-height="540"
+    >
+      <div
+        id="scene"
+        data-composition-id="scene"
+        data-composition-src="compositions/scene.html"
+        data-start="0"
+        data-duration="8"
+        data-track-index="0"
+        data-track-kind="graphics"
+        data-width="960"
+        data-height="540"
+      ></div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      window.__timelines["main"] = gsap.timeline({ paused: true });
+    </script>
+  </body>
+</html>

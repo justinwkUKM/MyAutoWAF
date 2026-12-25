@@ -6,6 +6,8 @@ Moderate · [MyAutoWAF learning project](../README.md)
 
 ## Before you start · The big picture
 
+![7-day historical rule replay animation](../assets/anim-04-replay.gif)
+
 Before locking a side door to stop a disruptive group, the guard replays last week’s CCTV footage to check two things: "Would this lock have stopped the troublemakers?" (*coverage*) and "How many regular shoppers or delivery drivers would it have locked out?" (*collateral impact*).
 
 **Historical rule replay** tests every candidate rule against seven days of saved traffic using strict safety gates (coverage, historical impact, and zero verified-bot matches) before recommending it to a human.

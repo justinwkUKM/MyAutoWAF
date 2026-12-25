@@ -1,0 +1,391 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #FAF6EE;
+      font-family: "Inter", sans-serif;
+      color: #1D2D44;
+    }
+    #stage-clip {
+      position: absolute;
+      inset: 0;
+    }
+    .canvas {
+      position: absolute;
+      inset: 0;
+      padding: 36px 56px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 40px;
+    }
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .lesson-pill {
+      background: #1D2D44;
+      color: #FAF6EE;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 6px;
+      letter-spacing: 0.04em;
+    }
+    .title {
+      font-size: 24px;
+      font-weight: 900;
+      color: #1D2D44;
+      letter-spacing: -0.02em;
+    }
+    .window-pill {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: #1D2D44;
+      background: #F2ECE0;
+      border: 2px solid #D9D2C5;
+      padding: 5px 12px;
+      border-radius: 6px;
+    }
+    .stage {
+      display: flex;
+      justify-content: space-between;
+      gap: 24px;
+      height: 360px;
+    }
+    .chart-card {
+      flex: 1;
+      background: #FAF6EE;
+      border: 2px solid #1D2D44;
+      border-radius: 12px;
+      padding: 18px 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .site-name {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 18px;
+      font-weight: 700;
+      color: #1D2D44;
+    }
+    .verdict {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 6px;
+    }
+    .verdict-coral {
+      background: #B54025;
+      color: #FAF6EE;
+    }
+    .verdict-teal {
+      background: #1E7A6E;
+      color: #FAF6EE;
+    }
+    .plot-wrap {
+      position: relative;
+      height: 204px;
+      margin-top: 6px;
+      display: flex;
+      align-items: flex-end;
+    }
+    .y-axis {
+      width: 38px;
+      height: 190px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      color: #4A586B;
+      text-align: right;
+      padding-right: 8px;
+      padding-bottom: 2px;
+    }
+    .plot-area {
+      position: relative;
+      flex: 1;
+      height: 190px;
+      border-left: 2px solid #1D2D44;
+      border-bottom: 2px solid #1D2D44;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-around;
+      padding: 0 12px;
+    }
+    .bar-slot {
+      position: relative;
+      z-index: 2;
+      width: 56px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+    }
+    .bar-num {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: #1D2D44;
+      background: #FAF6EE;
+      padding: 0 4px;
+      border-radius: 3px;
+      margin-bottom: 4px;
+    }
+    .bar-rect {
+      width: 44px;
+      border-radius: 4px 4px 0 0;
+      transform-origin: bottom center;
+    }
+    .bar-hist {
+      background: #1D2D44;
+    }
+    .bar-coral {
+      background: #E76F51;
+    }
+    .bar-teal {
+      background: #2A9D8F;
+    }
+    .median-line {
+      position: absolute;
+      z-index: 1;
+      left: 0;
+      right: 0;
+      height: 3px;
+      border-top: 3px dashed #1D2D44;
+      background: #E9C46A;
+      transform-origin: left center;
+    }
+    .median-row {
+      display: flex;
+      justify-content: flex-start;
+      margin-top: 8px;
+      height: 26px;
+    }
+    .median-tag {
+      display: inline-flex;
+      align-items: center;
+      background: #E9C46A;
+      color: #1D2D44;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 2px 10px;
+      border-radius: 5px;
+    }
+    .x-axis {
+      display: flex;
+      margin-left: 38px;
+      justify-content: space-around;
+      padding: 6px 12px 0 12px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      color: #4A586B;
+    }
+    .x-now {
+      font-weight: 700;
+      color: #1D2D44;
+    }
+    .footer {
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #F2ECE0;
+      border: 2px solid #D9D2C5;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #1D2D44;
+    }
+  </style>
+
+  <div id="root" data-composition-id="scene" data-width="960" data-height="540">
+    <div id="stage-clip" class="clip" data-start="0" data-duration="7.0" data-track-index="0">
+      <div class="canvas">
+        <div class="header">
+          <div class="header-left">
+            <span class="lesson-pill">LESSON 2</span>
+            <h1 class="title">Site-Specific Baselines</h1>
+          </div>
+          <span class="window-pill">10-min UTC [start, end)</span>
+        </div>
+
+        <div class="stage">
+          <!-- shop.test -->
+          <div class="chart-card">
+            <div>
+              <div class="card-top">
+                <span class="site-name">shop.test</span>
+                <span id="l2-shop-verdict" class="verdict verdict-coral">6× SURGE</span>
+              </div>
+              <div class="median-row">
+                <span id="l2-shop-med-tag" class="median-tag">Median: 20 (history only)</span>
+              </div>
+            </div>
+            <div>
+              <div class="plot-wrap">
+                <div class="y-axis">
+                  <span>140</span>
+                  <span>70</span>
+                  <span>0</span>
+                </div>
+                <div class="plot-area">
+                  <!-- scale: 140 req = 161px (1.15px/req) -->
+                  <div class="bar-slot">
+                    <span id="l2-s1-n" class="bar-num">18</span>
+                    <div id="l2-s1" class="bar-rect bar-hist" style="height: 21px;"></div>
+                  </div>
+                  <div class="bar-slot">
+                    <span id="l2-s2-n" class="bar-num">20</span>
+                    <div id="l2-s2" class="bar-rect bar-hist" style="height: 23px;"></div>
+                  </div>
+                  <div class="bar-slot">
+                    <span id="l2-s3-n" class="bar-num">22</span>
+                    <div id="l2-s3" class="bar-rect bar-hist" style="height: 25px;"></div>
+                  </div>
+                  <div class="bar-slot">
+                    <span id="l2-s4-n" class="bar-num">120</span>
+                    <div id="l2-s4" class="bar-rect bar-coral" style="height: 138px;"></div>
+                  </div>
+                  <div id="l2-shop-med" class="median-line" data-layout-ignore style="bottom: 23px;"></div>
+                </div>
+              </div>
+              <div class="x-axis">
+                <span>t-3</span>
+                <span>t-2</span>
+                <span>t-1</span>
+                <span class="x-now">Now</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- docs.test -->
+          <div class="chart-card">
+            <div>
+              <div class="card-top">
+                <span class="site-name">docs.test</span>
+                <span id="l2-docs-verdict" class="verdict verdict-teal">1× NORMAL</span>
+              </div>
+              <div class="median-row">
+                <span id="l2-docs-med-tag" class="median-tag">Median: 120 (history only)</span>
+              </div>
+            </div>
+            <div>
+              <div class="plot-wrap">
+                <div class="y-axis">
+                  <span>140</span>
+                  <span>70</span>
+                  <span>0</span>
+                </div>
+                <div class="plot-area">
+                  <div class="bar-slot">
+                    <span id="l2-d1-n" class="bar-num">115</span>
+                    <div id="l2-d1" class="bar-rect bar-hist" style="height: 132px;"></div>
+                  </div>
+                  <div class="bar-slot">
+                    <span id="l2-d2-n" class="bar-num">120</span>
+                    <div id="l2-d2" class="bar-rect bar-hist" style="height: 138px;"></div>
+                  </div>
+                  <div class="bar-slot">
+                    <span id="l2-d3-n" class="bar-num">125</span>
+                    <div id="l2-d3" class="bar-rect bar-hist" style="height: 144px;"></div>
+                  </div>
+                  <div class="bar-slot">
+                    <span id="l2-d4-n" class="bar-num">120</span>
+                    <div id="l2-d4" class="bar-rect bar-teal" style="height: 138px;"></div>
+                  </div>
+                  <div id="l2-docs-med" class="median-line" data-layout-ignore style="bottom: 138px;"></div>
+                </div>
+              </div>
+              <div class="x-axis">
+                <span>t-3</span>
+                <span>t-2</span>
+                <span>t-1</span>
+                <span class="x-now">Now</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="footer">
+          120 requests in one 10-min [start, end) window: normal for docs.test, 6× surge for shop.test.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tl = gsap.timeline({ paused: true });
+
+    const histBars = ["#l2-s1", "#l2-s2", "#l2-s3", "#l2-d1", "#l2-d2", "#l2-d3"];
+    const histNums = ["#l2-s1-n", "#l2-s2-n", "#l2-s3-n", "#l2-d1-n", "#l2-d2-n", "#l2-d3-n"];
+    const nowBars = ["#l2-s4", "#l2-d4"];
+    const nowNums = ["#l2-s4-n", "#l2-d4-n"];
+
+    gsap.set(histBars, { scaleY: 0 });
+    gsap.set(histNums, { opacity: 0 });
+    gsap.set(nowBars, { scaleY: 0 });
+    gsap.set(nowNums, { opacity: 0 });
+    gsap.set(["#l2-shop-med", "#l2-docs-med"], { scaleX: 0 });
+    gsap.set(["#l2-shop-med-tag", "#l2-docs-med-tag"], { opacity: 0 });
+    gsap.set(["#l2-shop-verdict", "#l2-docs-verdict"], { opacity: 0, scale: 0.9 });
+
+    // Beat 1: Historical bars grow
+    tl.fromTo(["#l2-s1", "#l2-d1"], { scaleY: 0 }, { scaleY: 1, duration: 0.4, ease: "power2.out" }, 0.3);
+    tl.fromTo(["#l2-s1-n", "#l2-d1-n"], { opacity: 0 }, { opacity: 1, duration: 0.25 }, 0.5);
+
+    tl.fromTo(["#l2-s2", "#l2-d2"], { scaleY: 0 }, { scaleY: 1, duration: 0.4, ease: "power2.out" }, 0.65);
+    tl.fromTo(["#l2-s2-n", "#l2-d2-n"], { opacity: 0 }, { opacity: 1, duration: 0.25 }, 0.85);
+
+    tl.fromTo(["#l2-s3", "#l2-d3"], { scaleY: 0 }, { scaleY: 1, duration: 0.4, ease: "power2.out" }, 1.0);
+    tl.fromTo(["#l2-s3-n", "#l2-d3-n"], { opacity: 0 }, { opacity: 1, duration: 0.25 }, 1.2);
+
+    // Beat 2: Median lines sweep across (history only)
+    tl.fromTo(["#l2-shop-med", "#l2-docs-med"], { scaleX: 0 }, { scaleX: 1, duration: 0.55, ease: "power2.out" }, 1.65);
+    tl.fromTo(["#l2-shop-med-tag", "#l2-docs-med-tag"], { opacity: 0 }, { opacity: 1, duration: 0.3 }, 2.0);
+
+    // Beat 3: Latest window rises to 120 on both
+    tl.fromTo(nowBars, { scaleY: 0 }, { scaleY: 1, duration: 0.85, ease: "power2.out" }, 2.65);
+    tl.fromTo(nowNums, { opacity: 0 }, { opacity: 1, duration: 0.3 }, 3.25);
+
+    // Beat 4: Verdicts pop
+    tl.fromTo(["#l2-shop-verdict", "#l2-docs-verdict"], { opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1, duration: 0.35, ease: "back.out(1.6)" }, 3.7);
+
+    // Hold 4.05s -> 6.35s, clean fade-reset 6.35s -> 6.95s
+    tl.to(
+      [...histBars, ...nowBars],
+      { scaleY: 0, duration: 0.55, ease: "power1.inOut" },
+      6.35
+    );
+    tl.to(
+      ["#l2-shop-med", "#l2-docs-med"],
+      { scaleX: 0, duration: 0.55, ease: "power1.inOut" },
+      6.35
+    );
+    tl.to(
+      [...histNums, ...nowNums, "#l2-shop-med-tag", "#l2-docs-med-tag", "#l2-shop-verdict", "#l2-docs-verdict"],
+      { opacity: 0, duration: 0.55, ease: "power1.inOut" },
+      6.35
+    );
+
+    window.__timelines["scene"] = tl;
+  </script>
+</template>
