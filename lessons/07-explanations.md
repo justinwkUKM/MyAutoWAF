@@ -1,6 +1,6 @@
 # 7. Check an AI explanation
 
-Advanced · [AutoWAF learning project](../README.md)
+Advanced · [MyAutoWAF learning project](../README.md)
 
 **Goal** — Decide which claims a reviewer can verify before connecting a language model.
 

@@ -1,6 +1,6 @@
 # 5. Review an incident
 
-Moderate · [AutoWAF learning project](../README.md)
+Moderate · [MyAutoWAF learning project](../README.md)
 
 **Goal** — Help a reviewer make one decision and preserve the reason. Start on paper before building a screen.
 

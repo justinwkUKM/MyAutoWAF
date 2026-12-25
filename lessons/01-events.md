@@ -1,6 +1,6 @@
 # 1. Read and store web requests
 
-Easy · [AutoWAF learning project](../README.md)
+Easy · [MyAutoWAF learning project](../README.md)
 
 **Goal** — Read a single event, then explain how the database keeps repeat imports from counting it twice.
 
@@ -52,15 +52,13 @@ Think of a ticket number that starts over at every shop. Which two fields identi
 
 Use Python 3.12 or later, a running Docker engine with Docker Compose, and OpenSSL. Docker runs PostgreSQL locally. A Python virtual environment keeps this project's packages separate from your other projects. Port 55432 should be free.
 
-Run the shell commands in Terminal. Save each named file in the AutoWAF project folder, alongside the README. Use that folder as your working directory in all eight lessons.
+Open Terminal in the MyAutoWAF repository, in the folder containing the README and the `lessons` directory. If you cloned it under Documents, run `cd ~/Documents/MyAutoWAF`. Otherwise, use your actual clone location. Run all eight lessons from this folder and save each named file alongside the README.
 
 **How to read the examples** — Copy each shell block as a whole, including the line containing only `PY` or `SQL` when present. Those lines tell the shell where a small program ends. When a step says “Save as”, put that block in a plain text file with the exact name shown.
 
 The setup appends only missing entries to `.gitignore`. The last command creates a random local password for a new lab. If you already have a `.env` file, add `POSTGRES_PASSWORD` only if it is missing. Keep the same password when reconnecting to an existing database volume.
 
 ```bash
-mkdir -p ~/Documents/AutoWAF
-cd ~/Documents/AutoWAF
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install "psycopg[binary]>=3.2,<4" pytest

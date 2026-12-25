@@ -1,6 +1,6 @@
 # 8. Simulate a temporary rule
 
-Advanced · optional · [AutoWAF learning project](../README.md)
+Advanced · optional · [MyAutoWAF learning project](../README.md)
 
 **Goal** — Decide exactly when a temporary rule stops applying. Use a simulated clock and saved events only.
 

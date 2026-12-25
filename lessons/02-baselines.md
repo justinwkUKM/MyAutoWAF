@@ -1,6 +1,6 @@
 # 2. Learn what normal looks like
 
-Easy · [AutoWAF learning project](../README.md)
+Easy · [MyAutoWAF learning project](../README.md)
 
 **Goal** — Explain why the same number of requests can be ordinary for one site and unusual for another.
 
@@ -11,7 +11,6 @@ Easy · [AutoWAF learning project](../README.md)
 Start in the project folder. Resume the stage 1 database if you stopped it. Seven days contain 7 × 24 × 6 = 1,008 ten-minute windows. We saved one more window to test our prediction. Keep it out of the history.
 
 ```bash
-cd ~/Documents/AutoWAF
 docker compose up -d --wait db
 docker compose exec -T db psql -U lab -d autowaf <<'SQL'
 WITH windows AS (

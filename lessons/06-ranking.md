@@ -1,6 +1,6 @@
 # 6. Measure whether ranking helps
 
-Advanced · [AutoWAF learning project](../README.md)
+Advanced · [MyAutoWAF learning project](../README.md)
 
 **Goal** — Decide whether a model improves a reviewer’s limited daily queue.
 

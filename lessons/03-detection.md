@@ -1,6 +1,6 @@
 # 3. Decide when to raise an alert
 
-Moderate · [AutoWAF learning project](../README.md)
+Moderate · [MyAutoWAF learning project](../README.md)
 
 **Goal** — Turn your pencil-and-paper decision into a detector you can test.
 
@@ -8,10 +8,9 @@ Moderate · [AutoWAF learning project](../README.md)
 
 **Key idea** — A two-condition detector should be tested at both boundaries.
 
-The detector asks two questions. Did volume reach three times the baseline? Did at least half the requests return errors? Python's `and` requires both answers to be true.
+From the MyAutoWAF repository root, run the example below. The detector asks two questions. Did volume reach three times the baseline? Did at least half the requests return errors? Python's `and` requires both answers to be true.
 
 ```bash
-cd ~/Documents/AutoWAF
 source .venv/bin/activate
 python - <<'PY'
 for errors in [100, 12, 59, 60]:

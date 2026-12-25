@@ -1,6 +1,6 @@
 # 4. Replay a proposed rule
 
-Moderate · [AutoWAF learning project](../README.md)
+Moderate · [MyAutoWAF learning project](../README.md)
 
 **Goal** — Decide whether to recommend a rule when two options cover the same unusual activity.
 
@@ -8,7 +8,7 @@ Moderate · [AutoWAF learning project](../README.md)
 
 **Key idea** — Coverage and impact answer different questions about the same candidate.
 
-If you are starting a new session, run `cd ~/Documents/AutoWAF` and then `docker compose up -d --wait db`. This lesson uses the saved data from stage 1.
+If you are starting a new session, open the MyAutoWAF repository root in Terminal and run `docker compose up -d --wait db`. This lesson uses the saved data from stage 1.
 
 From stage 3 you know that 100 of the shop’s 120 recent requests returned errors. The generator marked those 100 as `group-x`. A rule is a condition that selects requests. **Replay** means applying that condition to saved rows without affecting traffic.
 
