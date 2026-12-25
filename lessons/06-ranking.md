@@ -147,7 +147,7 @@ Ask whether the feature existed at the moment a real alert would have been raise
 
 **Key idea** — A model comparison needs a consistent workload, a deadline and independent labels.
 
-1. Expand the generator to several weeks with varied traffic, different seeds and new incidents. Reserve later weeks for validation and final testing. Keep every window of an incident in one split. Hide fixture names, labels and generator IDs from the features.
+1. Expand the generator to several weeks with varied traffic, different seeds and new incidents. Reserve later weeks for validation and final testing. Keep every window of an incident in one split. Hide fixture names, labels and generator IDs from the features. *(You can also run [`scripts/generate_traffic.py`](../scripts/generate_traffic.py) with `--days 21` to generate a multi-week dataset immediately.)*
 2. Use scikit-learn to train logistic regression on the earliest labeled candidates. Store the model version, score and cutoff in `ml_predictions`. Compare it with the original ranking at the same daily review budget. Choose the cutoff on validation data and freeze it before the final test.
 3. Measure incident precision, incident recall, false alerts per zone per day and time to first alert. Count incidents missed by the initial heuristics in overall recall. Record how many candidates reach the next stage.
 

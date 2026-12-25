@@ -171,7 +171,7 @@ Keep full precision until after the decision. Try multiplying both sides by the 
 
 **Key idea** — Each safety condition must hold for the same rule and the same replay period.
 
-For the application build, return to the [stage 1 importer and observer](01-events.md), then complete the stage 2 and 3 assignments in order. For the guided exercises, use the counts below without implementing the full matcher.
+For the application build, return to the [stage 1 importer and observer](01-events.md), then complete the stage 2 and 3 assignments in order. For the guided exercises, use the counts below without implementing the full matcher. *(To test multi-attribute replay against realistic `events.jsonl` and separate `labels.jsonl` right away, run [`scripts/generate_traffic.py`](../scripts/generate_traffic.py).)*
 
 1. Build `recommended_rules` from allowed fields only. Scope each condition to one zone and combine method, route, ASN, JA4 or browser family. Exclude individual IP addresses. Store structured conditions and evaluate them using one matcher for both current and historical requests.
 2. Save the results in `rule_validations`. Divide suspicious matches by the size of the suspicious group for coverage. Divide earlier matches by all requests in that zone during the seven days immediately before the incident for historical impact. Store counts and percentages. Measure known benign matches in the current window separately.
