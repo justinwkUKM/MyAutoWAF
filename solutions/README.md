@@ -1,23 +1,22 @@
 # MyAutoWAF Reference Solutions
 
-This branch contains reference implementations and an automated verification suite for the [MyAutoWAF learning project](../README.md).
+This branch contains reference implementations, walkthrough notes, and an automated verification suite for the [MyAutoWAF learning project](../README.md).
 
-## Contents
+## Stage-by-stage walkthroughs
 
-- `solutions/lab/` — The runnable Stage 1–4 lab files (`compose.yaml`, `tutorial.sql`, `demo.py`, `test_demo.py`, `replay.sql`).
-- `myautowaf/` — Pure-Python reference modules covering the core algorithms and safety invariants from Stages 1–8:
-  - `importer.py` — Stage 1 allowlist sanitization, validation, and idempotent `(zone, event_id)` import receipts.
-  - `baselines.py` — Stage 2 half-open UTC bucketing, median, MAD, and historical completeness checks.
-  - `detector.py` — Stage 3 boundary-safe detection and 30-minute incident grouping.
-  - `replay.py` — Stage 4 multi-attribute rule replay with exact unrounded safety gates.
-  - `review.py` — Stage 5 zone-scoped access control, append-only audit log, and idempotent notification keys.
-  - `ranking.py` — Stage 6 precision/recall at fixed review budgets and leak-free chronological splits.
-  - `explanations.py` — Stage 7 dual-reviewer voting matrix and strict schema/evidence verification with fallback.
-  - `simulator.py` — Stage 8 offline `[start, end)` rule simulator with expiry, rollback, per-zone limits, and persistent global stop.
-- `tests/test_reference.py` — Full `pytest` suite testing every stage invariant plus an end-to-end pipeline check against `scripts/generate_traffic.py`.
+| Stage | Walkthrough | Reference code | Lab files |
+| --- | --- | --- | --- |
+| 1. Events & ingestion | [01-events.md](docs/01-events.md) | [`myautowaf/importer.py`](../myautowaf/importer.py) | [`compose.yaml`](lab/compose.yaml), [`tutorial.sql`](lab/tutorial.sql) |
+| 2. Baselines | [02-baselines.md](docs/02-baselines.md) | [`myautowaf/baselines.py`](../myautowaf/baselines.py) | — |
+| 3. Detection & grouping | [03-detection.md](docs/03-detection.md) | [`myautowaf/detector.py`](../myautowaf/detector.py) | [`demo.py`](lab/demo.py), [`test_demo.py`](lab/test_demo.py) |
+| 4. Rule replay | [04-replay.md](docs/04-replay.md) | [`myautowaf/replay.py`](../myautowaf/replay.py) | [`replay.sql`](lab/replay.sql) |
+| 5. Incident review | [05-review.md](docs/05-review.md) | [`myautowaf/review.py`](../myautowaf/review.py) | — |
+| 6. Ranking & splits | [06-ranking.md](docs/06-ranking.md) | [`myautowaf/ranking.py`](../myautowaf/ranking.py) | — |
+| 7. AI explanations | [07-explanations.md](docs/07-explanations.md) | [`myautowaf/explanations.py`](../myautowaf/explanations.py) | — |
+| 8. Offline simulation | [08-simulation.md](docs/08-simulation.md) | [`myautowaf/simulator.py`](../myautowaf/simulator.py) | — |
 
-## Run the test suite
+## Run the full test suite
 
 ```bash
-PYTHONPATH=. pytest -q
+PYTHONPATH=. pytest -q tests
 ```
