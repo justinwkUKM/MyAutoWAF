@@ -6,11 +6,11 @@ Moderate · [MyAutoWAF learning project](../README.md)
 
 ## Before you start · The big picture
 
+A packed shop during a weekend sale is good news, not a break-in. The security guard only calls the manager when *both* the crowd jumps (3× normal) *and* at least half the visits are turned away at the door—and bundles three noisy ten-minute stretches into one incident folder instead of ringing the bell three times.
+
+**Compound detection and incident grouping** pair a volume signal with an error-rate condition to separate benign surges from anomalies, then link consecutive windows into one traceable incident. Here is how the two-condition gate evaluates both cases:
+
 ![Compound AND detection animation](../assets/anim-03-detection.gif)
-
-A packed shop during a weekend sale is good news, not a break-in. The security guard only calls the manager when *both* the crowd jumps (3× normal) *and* at least half the visitors are turned away at the door—and bundles three noisy ten-minute stretches into one incident folder instead of ringing the bell three times.
-
-**Compound detection and incident grouping** pair a volume signal with an error-rate condition to separate benign surges from anomalies, then link consecutive windows into one traceable incident.
 
 ```mermaid
 flowchart LR

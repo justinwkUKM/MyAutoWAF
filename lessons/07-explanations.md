@@ -6,18 +6,21 @@ Advanced · [MyAutoWAF learning project](../README.md)
 
 ## Before you start · The big picture
 
-![Lesson 7 animation: Two-Reviewer Consensus & Grounded Fallback](../assets/anim-07-explanations.gif)
-
 Suppose two assistants summarize the logbook for the manager. If they disagree, or if an assistant writes "120 intruders" when the logbook says "100 errors in 120 requests," the manager discards the summary and reads the original logbook directly.
 
-**Grounded AI verification** treats language models as untrusted narrators: outputs must pass strict schema and evidence-ID checks against stored counts, and any mismatch, disagreement, or timeout falls back to a deterministic template.
+**Grounded AI verification** treats language models as untrusted narrators: outputs must pass strict schema and evidence-ID checks against stored counts, and any mismatch, disagreement, or timeout falls back to a deterministic template. Here is how the two-reviewer gate protects the dashboard:
+
+![Two-reviewer consensus and grounded fallback animation](../assets/anim-07-explanations.gif)
 
 ```mermaid
 flowchart LR
     E["Stored evidence"] --> V["Two local reviewers"]
-    V --> C{"Unanimous alert + exact schema match?"}
-    C -- "Yes" --> OK["Verified explanation"]
-    C -- "No / Timeout" --> FB["Human review + template fallback"]
+    V --> C{"Reviewer decisions"}
+    C -- "Both alert" --> CH["Validate explanation and evidence"]
+    CH -- "Valid" --> OK["Explanation for review"]
+    CH -- "Invalid / timeout" --> FB["Template fallback"]
+    C -- "Both benign" --> BEN["Record for evaluation"]
+    C -- "Disagreement / abstention / timeout" --> HR["Human review"]
 ```
 
 ## 1. Choose the supported explanation
