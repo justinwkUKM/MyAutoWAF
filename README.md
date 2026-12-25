@@ -33,16 +33,14 @@ The shop received six times its usual traffic (120 ÷ 20). About 83% of its requ
 
 ## How to practice
 
-The eight lessons contain **40 practice sections, 120 exercises and eight mini-projects** (plus an optional [Lesson 0 primer](lessons/00-stateless-waf.md) on stateless vs. stateful WAFs). Each section starts with one idea and a worked example. Choose your pace.
+Each lesson follows one clear, linear flow so you can move straight through without getting lost:
 
-1. **Easy** — Use the example to answer a question or reproduce a result.
-2. **Moderate** — Change one input and predict what will happen before you try it.
-3. **Challenge** — Handle an edge case, design a test or defend a decision.
-4. **Knowledge check** — Explain the idea in your own words. Open **Hint** if you get stuck, then expand **Solutions and reasoning** to compare your answer. Design questions can have more than one good answer.
+1. **The big picture** — Everyday analogy, core theory, a short looping animation, and a flow diagram.
+2. **Step-by-step tutorial** — Copy-pasteable commands, SQL, or Python snippets with expected outputs at every step.
+3. **Mini-project & quick self-check** — Save a short lab note in `practice/lesson-0N/` and test yourself with a compact quiz at the end.
+4. **Second-pass build spec (collapsible)** — Full-application architecture requirements tucked at the bottom for when you build the complete system after Stage 4.
 
-Tick the skill checkbox only when you can explain your result. The hint numbers identify the lesson and practice section. For example, 2.3 is the third practice section of lesson 2. If your editor displays the answers immediately, use the rendered Markdown preview.
-
-**Keep your work.** From the project directory, run `mkdir -p practice` once. Save your mini-projects there. Use one short entry per experiment with your prediction, observed result and explanation. Use fictional data and leave secrets out of your notes.
+**Keep your work.** Save each lesson’s mini-project inside `practice/lesson-0N/` (gitignored by default). Use fictional data and leave secrets out of your notes.
 
 ## How the eight stages connect
 
