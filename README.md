@@ -63,6 +63,6 @@ Tick the skill checkbox only when you can explain your result. The hint numbers 
 - **Data storage.** PostgreSQL is the primary database throughout. Keep traffic, detections, decisions and audit history there. The optional background workers come later.
 - **Requirements.** For the hands-on lab starting in stage 1, you need Docker with Docker Compose, Python 3.12 or later, and OpenSSL.
 
-The pace is yours. Budget roughly 6–10 weeks at eight hours a week for the build assignments if you already know Python and SQL. Give yourself more time if either is new.
+The pace is yours. Budget roughly 6–10 days for the build assignments if you already know Python and SQL. Give yourself more time if either is new.
 
 The project draws on Cloudflare’s [*Introducing Autonomous WAF: The attack is in the pattern*](https://blog.cloudflare.com/autonomous-waf/) (December 22, 2026). The examples, thresholds and test data are specific to this lab. The article does not provide Cloudflare’s private training data or models.
