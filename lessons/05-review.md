@@ -2,7 +2,7 @@
 
 Moderate · [MyAutoWAF learning project](../README.md)
 
-**Goal** — Help a reviewer make one decision and preserve the reason. Start on paper before building a screen.
+**Goal** — Turn your Stage 4 replay numbers into a concise, fact-only incident card, trace an append-only review timeline, and verify per-site access control and idempotent alerts.
 
 ## Before you start · The big picture
 
@@ -19,167 +19,100 @@ flowchart LR
     A -- "No" --> X["Denied (no site data exposed)"]
 ```
 
-## 1. Write the smallest useful incident card
+## What you need
 
-**Key idea** — A reviewer needs enough context to investigate without assuming a cause.
+- No new tools required (paper / Markdown exercises + your Stage 4 numbers)
+- Save your lab notes in `practice/lesson-05/`
 
-Use your stage 4 results. Cover the example below and draft a few lines containing a site, time, observed change, uncertainty and proposed next step.
+---
 
-> **Shop · January 8, 00:00–00:10 UTC**
-> Requests rose from 20 to 120. Of those, 100 returned 404. The narrow condition selected all 100 and none of the previous 20,160 requests. A broken deployment is still possible. Check the release history before acting.
+## Step 1 · Write a concise, fact-only incident card
 
-The reviewer needs the denominator. “Zero historical matches” is convincing only when we know the amount and completeness of the history.
+A reviewer needs five things in under a minute: **site, time window, observed change (with denominators), uncertainty, and next step**. Avoid vague words like *"traffic exploded"* or unverified causes like *"an attacker broke the shop."*
 
-**Practice 5.1 · Worked example** — An incident card should separate a measurement from a possible explanation. “Errors rose after a release” reports timing. “The release caused them” needs additional evidence.
+Compare your draft against this clean model card:
 
-1. **Easy** — Rewrite “traffic exploded” using the shop counts and a duration.
-2. **Moderate** — Add a sentence that quantifies error impact without claiming a cause.
-3. **Challenge** — Write a two-sentence summary for someone who has one minute to decide what to inspect next.
+> **Shop (`shop.test`) · January 8, 00:00–00:10 UTC**
+> Requests rose from `20` to `120` (`6×` baseline). Of those, `100` returned `404` (`83%`). The narrow `group-x` condition matched `100/100` suspicious requests and `0/20,160` historical requests over 7 complete days. Cause is unknown (a broken release is possible). **Next step:** Check recent release history before acting.
 
-**Knowledge check** — Why include the start time and zone?
+Notice the denominator (`0/20,160`): *"zero historical matches"* is only convincing when the reviewer knows how much complete history was checked.
+
+---
+
+## Step 2 · Trace an append-only decision timeline
+
+Suppose reviewer **Sam** checks the release log at `00:15 UTC`, finds a broken product link, and dismisses the alert—then at `00:25 UTC`, errors continue *after* the link is fixed, so Sam reopens it.
+
+Never overwrite the `00:15` entry or alter the original traffic counts. Append a new row for each action:
+
+| Incident | Reviewer | Time (UTC) | Action | Reason |
+| --- | --- | --- | --- | --- |
+| `shop-01` | `Sam` | `2026-01-08 00:15` | `dismissed` | Release log confirms broken product link |
+| `shop-01` | `Sam` | `2026-01-08 00:25` | `reopened` | Errors continue after link repair |
+
+Every entry records **who, when, what action, and why**, so the next analyst can reconstruct the full timeline.
+
+---
+
+## Step 3 · Check access control and idempotent notifications
+
+Verify two backend safety rules on paper before building any UI:
+
+1. **Server-side zone & role checks:**
+   - A `docs.test`-only reviewer opening a direct URL to `shop-01` must receive `403 Denied` with **zero** shop data leaked.
+   - A `shop.test` read-only viewer can read `shop-01`, but `POST /detections/shop-01/reviews` must be denied on the server (hiding a button in React is never enough).
+2. **Idempotent notification keys:**
+   - Key each delivery by `(zone, incident_id, notification_type, destination)`.
+   - Delivering `shop-01` twice (or attaching a second 10-minute window to `shop-01`) produces **1** initial notification per destination. A new incident (`shop-02`) gets its own notification.
+
+---
+
+## Step 4 · Mini-project: save your incident case file
+
+Create `practice/lesson-05/shop-01.md` containing:
+1. Your incident card from Step 1 (with counts, denominators, uncertainty, and next step).
+2. Your two-row append-only audit log from Step 2 (`00:15 dismissed` and `00:25 reopened`).
+3. One access-control test case (authorized read vs. unauthorized `docs.test` request vs. read-only viewer attempting dismissal).
+4. One notification-deduplication check (`shop-01`, retry `shop-01`, then `shop-02` to one destination = `2` total notifications).
+
+---
+
+## Quick self-check (optional)
+
+1. Why include the zone and UTC start time on every incident card?
+2. Does acknowledging an incident authorize activating a simulated rule?
+3. Why is hiding the "Dismiss" button in the frontend insufficient for access control?
+4. If a notification receiver saved an alert but its HTTP acknowledgement timed out, how do you prevent displaying it twice on retry?
+5. What should the audit log show after one valid dismissal, one duplicate retry of that same submission, and one unauthorized request?
 
 <details>
-<summary>Hint · 5.1</summary>
+<summary>Answers & explanations</summary>
 
-Include one comparison, one uncertainty and one action. Use the smallest useful set of numbers.
+1. They let the reviewer locate the exact evidence window and avoid confusing sites or incidents.
+2. **No.** Acknowledging receipt and approving an action are separate decisions.
+3. Anyone can send an HTTP `POST` directly to the API without using the UI; the server must enforce zone and role permissions on every request.
+4. Retry with the same stable delivery key `(zone, incident_id, notification_type, destination)`; the receiver stores that key uniquely and acknowledges repeats without creating a second alert.
+5. One dismissal entry (deduplicated by `submission_id`), zero new entries for the retry, and a separate denied-access log event for the unauthorized request without leaking incident data.
 
 </details>
 
-<details>
-<summary>Solutions and reasoning · 5.1</summary>
+- [ ] I wrote a fact-only incident card with denominators and an append-only two-step audit log.
+- [ ] I saved my case file in `practice/lesson-05/shop-01.md`.
 
-1. **Easy** — The shop received 120 requests in ten minutes, up from its usual 20.
-2. **Moderate** — 100 of 120 requests returned 404, about 83%. The cause is unknown.
-3. **Challenge** — Shop traffic reached six times normal with 100 missing-page responses in ten minutes. The narrow condition matched 0 of 20,160 earlier requests, so check recent release changes before considering it.
-
-**Knowledge check** — They let the reviewer locate the same evidence and avoid confusing sites or incidents.
-
-</details>
-
-- [ ] I can write a concise case summary with a defensible next step.
-
-## 2. Record a decision
-
-**Key idea** — A decision history should preserve the evidence available at each step.
-
-Assume a reviewer finds a faulty product link in a new release. Which action would you record? Write the action, the person, the time and the reason.
-
-A reasonable answer is to dismiss this fixture as benign and record the release evidence. Keep the original counts and the decision as separate records. A later reviewer should be able to see what the detector knew at the time.
-
-**Practice 5.2 · Worked example** — An audit entry records what someone decided at a particular moment. A later correction becomes another entry so readers can reconstruct the timeline.
-
-1. **Easy** — Name four fields needed to record a review besides the incident ID.
-2. **Moderate** — Draft an entry for a reviewer who confirmed the broken link at 00:15 UTC.
-3. **Challenge** — New evidence at 00:25 calls the dismissal into question. Write the next entry and say which earlier facts change.
-
-**Knowledge check** — Can an acknowledgement authorize a simulated rule?
+---
 
 <details>
-<summary>Hint · 5.2</summary>
+<summary>Second-pass build spec (optional — return here after Stage 4)</summary>
 
-Imagine the next analyst joining halfway through the investigation. What history would they need?
+Build the review screen incrementally—start with a read-only view, add review actions and audit logging next, and introduce scheduling last:
 
-</details>
+1. **API & tables (`users`, `alerts`, `audit_logs`):** Expose `GET /zones`, `GET /detections`, `GET /detections/{id}`, and `POST /detections/{id}/reviews` in FastAPI. Enforce zone access on every endpoint and restrict review mutations to authorized reviewers.
+2. **UI (React + Tailwind CSS):** Include a zone selector, pause switch, severity, time range, and review state. On the detail view, show current vs. baseline counts and replay numerators/denominators, plus a review form capturing reviewer, timestamp, and reason for acknowledgement, dismissal, or simulation approval.
+3. **Scheduling & notifications:** Start with a scheduler advancing the simulated clock in 10-minute steps using a unique key per `(zone, window, analysis_version)`. Deliver one local notification per incident with a link to the evidence. Add Celery + Redis only when jobs need independent retries or multiple workers; keep decisions and delivery history in PostgreSQL.
 
-<details>
-<summary>Solutions and reasoning · 5.2</summary>
-
-1. **Easy** — Reviewer, timestamp, action and reason.
-2. **Moderate** — For example, `shop-01 · Sam · 2026-01-08 00:15 UTC · dismissed · release log confirms broken product link`.
-3. **Challenge** — Append `shop-01 · Sam · 00:25 UTC · reopened · errors continue after link repair`. Keep the earlier decision and traffic counts intact.
-
-**Knowledge check** — No. Acknowledging receipt and approving an action are separate decisions.
+**Pass when:** a reviewer can inspect evidence, dismiss a false alarm, view the full audit history, replaying the same window sends no duplicate notification, and approval has no effect on live traffic.
 
 </details>
-
-- [ ] I can reconstruct who changed a decision and why.
-
-## 3. Test a repeated notification
-
-**Key idea** — Retries should have the same visible effect as one successful delivery.
-
-Draw one row for incident `shop-01`. Deliver the same message twice. Now attach a second window to that incident. You should still have one incident, one initial notification and two linked windows. A new incident should receive a new notification.
-
-**Check yourself.** What happens if the reviewer can access only the docs site? Even a direct link to the shop case must reveal no shop data. Check access on the server before returning the record.
-
-**Practice 5.3 · Worked example** — An incident can receive more evidence without needing a second initial alert. For example, retries of one initial alert should reuse the same delivery key.
-
-1. **Easy** — Count initial notifications for the sequence `shop-01`, `shop-01`, `shop-02` to one destination.
-2. **Moderate** — Choose a delivery key that supports two destinations and survives retries.
-3. **Challenge** — The receiver saved the message but its acknowledgement was lost. Sketch how to avoid displaying it twice.
-
-**Knowledge check** — Does retrying on the sender alone guarantee one visible notification?
-
-<details>
-<summary>Hint · 5.3</summary>
-
-Separate the analysis window key from the delivery key. An incident may span several windows.
-
-</details>
-
-<details>
-<summary>Solutions and reasoning · 5.3</summary>
-
-1. **Easy** — Two. Each distinct incident needs one initial notification.
-2. **Moderate** — Use a stable tuple such as zone, incident ID, notification type and destination. A retry reuses the tuple. A second destination gets its own tuple.
-3. **Challenge** — Persist the outgoing message before sending and retry with the same key. Have the receiver store that key uniquely and acknowledge repeats without displaying a second message.
-
-**Knowledge check** — No. A receiver needs a way to recognize a repeated delivery or reconcile it.
-
-</details>
-
-- [ ] I can distinguish new evidence from a new incident and a delivery retry.
-
-## Project assignment · Build the review screen
-
-**Key idea** — Reading a case, changing it and receiving alerts are different permissions.
-
-Begin with one read-only incident view. Add the review action and audit history next. Introduce scheduling only after a manual review works.
-
-1. Create `users`, `alerts` and `audit_logs`. Use FastAPI to expose `GET /zones`, `GET /detections`, `GET /detections/{id}` and `POST /detections/{id}/reviews`. Check zone access on every request. Restrict review actions to authorized reviewers.
-2. Build the interface in React with Tailwind CSS. Show a zone selector, a pause switch, severity, time range and review state. On the detail screen, compare current traffic with the baseline and display the rule’s replay counts. Record the reviewer, time and reason for acknowledgement, dismissal or simulation approval.
-3. Start with a scheduler that advances the simulated clock by ten minutes. Use a unique key per zone, window and analysis version. Deliver a single local notification per incident with a link to the evidence. Introduce Celery and Redis when jobs need independent retries or multiple workers. Keep decisions and delivery history in PostgreSQL.
-
-**Pass when** a reviewer can explain the finding, dismiss a false alarm and inspect the audit history. Replaying the same window sends no duplicate notification. Approval has no effect on live requests.
-
-**Practice 5.4 · Worked example** — Start with one case and two reviewers. A shop reviewer can open the shop case. A docs-only reviewer should receive no shop details.
-
-1. **Easy** — Sketch a read-only screen with the evidence needed to evaluate a recommendation.
-2. **Moderate** — Give a shop viewer read access without review permission. Specify the expected result of opening and then dismissing the case.
-3. **Challenge** — Create a manual test using one valid dismissal, one duplicate submission and one unauthorized request. What should the audit log show?
-
-**Knowledge check** — Why is hiding a button insufficient?
-
-<details>
-<summary>Hint · 5.4</summary>
-
-Treat permission to view and permission to change as separate checks. Look at the stored rows after each request.
-
-</details>
-
-<details>
-<summary>Solutions and reasoning · 5.4</summary>
-
-1. **Easy** — Include the site and time, actual and baseline counts, error count, proposed rule or withholding reason, and replay numerators and denominators.
-2. **Moderate** — The authorized read succeeds. The review action is denied on the server, and the incident status remains unchanged.
-3. **Challenge** — Save one dismissal using a stable submission ID. The retry returns the prior result without another decision. Deny the unauthorized request and record a separate access event without exposing incident data.
-
-**Knowledge check** — A request can arrive without the interface. The server must check the reviewer and zone on every operation.
-
-</details>
-
-- [ ] I can demonstrate separate read, review and notification permissions.
-
-## Mini-project · An incident case file
-
-Save `practice/shop-01.md` with the incident card, evidence reference, two timestamped review decisions, an access check and the result of a repeated notification. A paper sketch or Markdown table is enough for the first pass.
-
-The final review outcome can become a label for a future evaluation. Lesson 6 uses a separate six-incident example so you can check the arithmetic.
-
-**Completion checklist**
-
-- [ ] Ask a second reader, or your future self, to reconstruct the decision without referring to the raw logs.
-- [ ] Save one prediction alongside the result and explain why they agreed or differed.
 
 ---
 
