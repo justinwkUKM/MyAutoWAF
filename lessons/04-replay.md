@@ -6,11 +6,11 @@ Moderate · [MyAutoWAF learning project](../README.md)
 
 ## Before you start · The big picture
 
-![7-day historical rule replay animation](../assets/anim-04-replay.gif)
-
 Before proposing a restriction, the guard checks how much of today's suspicious activity it would match. Then the guard checks last week's records to see how many earlier requests it would have matched.
 
-**Rule replay** measures coverage and known ordinary matches in the current incident. It separately measures historical matches across seven complete days, including verified bots, before recommending a rule to a human.
+**Rule replay** measures coverage and known ordinary matches in the current incident. It separately measures historical matches across seven complete days, including verified bots, before recommending a rule to a human. Here is how MyAutoWAF compares a broad rule against a narrow one:
+
+![7-day historical rule replay animation](../assets/anim-04-replay.gif)
 
 ```mermaid
 flowchart LR

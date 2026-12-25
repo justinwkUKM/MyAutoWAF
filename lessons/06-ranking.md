@@ -6,11 +6,11 @@ Advanced · [MyAutoWAF learning project](../README.md)
 
 ## Before you start · The big picture
 
-![Lesson 6 animation: Budgeted Ranking & Upstream Recall Ceiling](../assets/anim-06-ranking.gif)
-
 The manager only has time to inspect 3 incident folders before closing. Putting the 3 real problems at the top of the stack saves the day (*ranking*), but no amount of sorting can surface a 4th problem that the guard never wrote down (*upstream recall limit*).
 
-**Budgeted evaluation** compares a model against existing rules under the same daily review cap using **precision** and **end-to-end recall**, tested on strictly **chronological splits** to prevent future leakage.
+**Budgeted evaluation** compares a model against existing rules under the same daily review cap using **precision** and **end-to-end recall**, tested on strictly **chronological splits** to prevent future leakage. Here is how both rankings compare under a three-case daily budget:
+
+![Budgeted ranking and upstream recall ceiling animation](../assets/anim-06-ranking.gif)
 
 ```mermaid
 flowchart LR
