@@ -6,6 +6,8 @@ Advanced · optional · [MyAutoWAF learning project](../README.md)
 
 ## Before you start · The big picture
 
+![Lesson 8 animation: Offline Rule Timeline, Rollback & Restart](../assets/anim-08-simulation.gif)
+
 Before ever installing an automatic door gate, the shop runs a dry-run on recorded footage with a 20-minute timer, a cap of one active gate per building, an automatic rollback if a regular customer is stopped, and a red master switch that stays off even if the power blinks.
 
 **Offline rule simulation** tracks each temporary rule over half-open `[start, end)` intervals in a persistent event log so expiry, rollback, per-site caps, and global stop switches behave identically across restarts without touching live traffic.

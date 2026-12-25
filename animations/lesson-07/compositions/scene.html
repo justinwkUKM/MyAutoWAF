@@ -1,0 +1,356 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #FAF6EE;
+      color: #1D2D44;
+      font-family: "Inter", sans-serif;
+    }
+    .l7-bg {
+      position: absolute;
+      inset: 0;
+      background: #FAF6EE;
+    }
+    .l7-stage {
+      position: absolute;
+      inset: 0;
+      padding: 36px 56px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .l7-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .l7-pill {
+      background: #1D2D44;
+      color: #FAF6EE;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 6px;
+      letter-spacing: 0.04em;
+    }
+    .l7-title {
+      font-size: 24px;
+      font-weight: 900;
+      color: #1D2D44;
+      letter-spacing: -0.02em;
+    }
+    .l7-pipeline {
+      display: flex;
+      align-items: stretch;
+      gap: 14px;
+      flex: 1;
+      margin: 18px 0 12px 0;
+    }
+    .l7-zone-left {
+      width: 214px;
+      background: #F2ECE0;
+      border: 2px solid #1D2D44;
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .l7-zone-center {
+      flex: 1;
+      background: #F2ECE0;
+      border: 2px solid #1D2D44;
+      border-radius: 10px;
+      padding: 14px 16px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+    .l7-zone-right {
+      width: 254px;
+      background: #F2ECE0;
+      border: 2px solid #1D2D44;
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .l7-zone-label {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: #435063;
+      margin-bottom: 8px;
+    }
+    .l7-code-box {
+      background: #FAF6EE;
+      border: 1.5px solid #1D2D44;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      line-height: 1.45;
+      color: #1D2D44;
+      font-weight: 700;
+    }
+    .l7-code-box.bad {
+      border-color: #B23F24;
+    }
+    .l7-bad-val {
+      color: #B23F24;
+    }
+    .l7-sub-note {
+      font-size: 14px;
+      color: #435063;
+      line-height: 1.35;
+    }
+    .l7-case-slot {
+      position: relative;
+      flex: 1;
+    }
+    .l7-case-panel {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .l7-case-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .l7-case-tag {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 5px;
+      background: #1D2D44;
+      color: #FAF6EE;
+    }
+    .l7-votes {
+      display: flex;
+      gap: 8px;
+    }
+    .l7-vote-card {
+      flex: 1;
+      background: #FAF6EE;
+      border: 1.5px solid #1D2D44;
+      border-radius: 8px;
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .l7-vote-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: #1D2D44;
+    }
+    .l7-badge-teal {
+      background: #1D6F65;
+      color: #FFFFFF;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 5px;
+    }
+    .l7-badge-coral {
+      background: #B23F24;
+      color: #FFFFFF;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 5px;
+    }
+    .l7-badge-amber {
+      background: #E9C46A;
+      color: #1D2D44;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 5px;
+    }
+    .l7-output-status-wrap {
+      position: relative;
+      height: 32px;
+    }
+    .l7-output-status {
+      position: absolute;
+      left: 0;
+      top: 0;
+      right: 0;
+      text-align: center;
+      padding: 5px 8px;
+      border-radius: 6px;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .l7-output-status.teal {
+      background: #1D6F65;
+      color: #FFFFFF;
+    }
+    .l7-output-status.coral {
+      background: #B23F24;
+      color: #FFFFFF;
+    }
+    .l7-output-box {
+      background: #FAF6EE;
+      border: 2px solid #1D6F65;
+      border-radius: 8px;
+      padding: 14px 12px;
+      text-align: center;
+    }
+    .l7-output-quote {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 16px;
+      font-weight: 700;
+      color: #1D2D44;
+      line-height: 1.4;
+    }
+    .l7-footer {
+      border-top: 1.5px solid #D9D2C5;
+      padding-top: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #435063;
+      display: flex;
+      justify-content: space-between;
+    }
+  </style>
+
+  <div id="root" data-composition-id="scene" data-width="960" data-height="540">
+    <div id="l7-bg" class="l7-bg" data-layout-ignore></div>
+    <div id="l7-clip" class="clip" data-start="0" data-duration="7.5" data-track-index="0">
+      <div id="l7-stage" class="l7-stage">
+        <div id="l7-header" class="l7-header">
+          <span class="l7-pill" data-var-text="lessonLabel">LESSON 7</span>
+          <h1 class="l7-title" data-var-text="title">Two-Reviewer Consensus &amp; Fallback</h1>
+        </div>
+
+        <div class="l7-pipeline">
+          <div id="l7-evidence" class="l7-zone-left">
+            <div>
+              <div class="l7-zone-label">STORED EVIDENCE</div>
+              <div class="l7-code-box">
+                {<br />
+                &nbsp;"requests": 120,<br />
+                &nbsp;"errors": 100<br />
+                }
+              </div>
+            </div>
+            <div class="l7-sub-note">Locked record · authoritative</div>
+          </div>
+
+          <div id="l7-gate" class="l7-zone-center">
+            <div class="l7-zone-label">2 REVIEWERS + SCHEMA GATE</div>
+            <div class="l7-case-slot" data-layout-allow-overlap>
+              <!-- Beat 1: Unanimous alert + exact schema -->
+              <div id="l7-case-1" class="l7-case-panel">
+                <div class="l7-case-head">
+                  <span class="l7-case-tag">CASE 1</span>
+                  <span id="l7-stamp-1" class="l7-badge-teal">VERIFIED</span>
+                </div>
+                <div class="l7-votes">
+                  <div class="l7-vote-card">
+                    <span class="l7-vote-name">Rev A</span>
+                    <span class="l7-badge-teal">ALERT</span>
+                  </div>
+                  <div class="l7-vote-card">
+                    <span class="l7-vote-name">Rev B</span>
+                    <span class="l7-badge-teal">ALERT</span>
+                  </div>
+                </div>
+                <div class="l7-code-box">
+                  {"requests": 120,<br />"errors": 100}
+                </div>
+                <div class="l7-sub-note">2× BENIGN → log for eval</div>
+              </div>
+
+              <!-- Beat 2: Disagreement + bad schema -->
+              <div id="l7-case-2" class="l7-case-panel">
+                <div class="l7-case-head">
+                  <span class="l7-case-tag">CASE 2</span>
+                  <span id="l7-stamp-2" class="l7-badge-coral">FALLBACK</span>
+                </div>
+                <div class="l7-votes">
+                  <div class="l7-vote-card">
+                    <span class="l7-vote-name">Rev A</span>
+                    <span class="l7-badge-teal">ALERT</span>
+                  </div>
+                  <div class="l7-vote-card">
+                    <span class="l7-vote-name">Rev B</span>
+                    <span class="l7-badge-amber">BENIGN</span>
+                  </div>
+                </div>
+                <div class="l7-code-box bad">
+                  {"requests": 120, "errors": <span class="l7-bad-val">120</span>,<br />
+                  "action": <span class="l7-bad-val">"block"</span>}
+                </div>
+                <div class="l7-sub-note">Disagree / bad schema → escalate</div>
+              </div>
+            </div>
+          </div>
+
+          <div id="l7-output" class="l7-zone-right">
+            <div>
+              <div class="l7-zone-label">DASHBOARD OUTPUT</div>
+              <div class="l7-output-status-wrap" data-layout-allow-overlap>
+                <div id="l7-status-verified" class="l7-output-status teal">VERIFIED</div>
+                <div id="l7-status-fallback" class="l7-output-status coral">TEMPLATE FALLBACK</div>
+              </div>
+            </div>
+            <div id="l7-output-box" class="l7-output-box">
+              <div class="l7-output-quote">"100 errors in 120 requests"</div>
+            </div>
+            <div class="l7-sub-note">From stored evidence · no rule set</div>
+          </div>
+        </div>
+
+        <div id="l7-footer" class="l7-footer">
+          <span>Models narrate; the app owns facts &amp; rules</span>
+          <span>Bad schema or timeout keeps counts intact</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+
+    // Entrance
+    tl.fromTo("#l7-stage", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power2.out" }, 0);
+    tl.fromTo("#l7-header", { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.05);
+    tl.fromTo(["#l7-evidence", "#l7-gate", "#l7-output"], { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.45, stagger: 0.08, ease: "power3.out" }, 0.15);
+    tl.fromTo("#l7-footer", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power2.out" }, 0.35);
+
+    // Beat 1 (0.75 -> 3.3s): Unanimous ALERT + exact schema -> VERIFIED
+    tl.fromTo("#l7-case-1", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.75);
+    tl.fromTo("#l7-stamp-1", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power2.out" }, 1.2);
+    tl.fromTo("#l7-status-verified", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power2.out" }, 1.3);
+
+    // Transition Beat 1 -> Beat 2 (3.35 -> 3.7s)
+    tl.fromTo("#l7-case-1", { opacity: 1 }, { opacity: 0, duration: 0.3, ease: "power2.in", immediateRender: false }, 3.35);
+    tl.fromTo("#l7-status-verified", { opacity: 1 }, { opacity: 0, duration: 0.25, ease: "power2.in", immediateRender: false }, 3.35);
+
+    // Beat 2 (3.7 -> 6.9s): Disagreement / bad schema -> ESCALATE / FALLBACK
+    tl.fromTo("#l7-case-2", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 3.7);
+    tl.fromTo("#l7-stamp-2", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power2.out" }, 4.15);
+    tl.fromTo("#l7-status-fallback", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power2.out" }, 4.25);
+
+    // End hold (4.55 -> 6.85s), then clean fade-reset
+    tl.fromTo("#l7-stage", { opacity: 1 }, { opacity: 0, duration: 0.5, ease: "power2.inOut", immediateRender: false }, 6.9);
+
+    window.__timelines["scene"] = tl;
+  </script>
+</template>

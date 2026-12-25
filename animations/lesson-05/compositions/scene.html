@@ -1,0 +1,331 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      background: #FAF6EE;
+      color: #1D2D44;
+      font-family: "Inter", sans-serif;
+    }
+    .l5-bg {
+      position: absolute;
+      inset: 0;
+      background: #FAF6EE;
+    }
+    .l5-stage {
+      position: absolute;
+      inset: 0;
+      padding: 36px 56px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .l5-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .l5-pill {
+      background: #1D2D44;
+      color: #FAF6EE;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 6px;
+      letter-spacing: 0.04em;
+    }
+    .l5-title {
+      font-size: 24px;
+      font-weight: 900;
+      color: #1D2D44;
+      letter-spacing: -0.02em;
+    }
+    .l5-columns {
+      display: flex;
+      gap: 22px;
+      align-items: stretch;
+      flex: 1;
+      margin: 16px 0 12px 0;
+    }
+    .l5-left {
+      width: 376px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .l5-right {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+    .l5-card {
+      background: #F2ECE0;
+      border: 2px solid #1D2D44;
+      border-radius: 10px;
+      padding: 15px 16px;
+    }
+    .l5-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+    .l5-card-label {
+      font-size: 16px;
+      font-weight: 700;
+      color: #1D2D44;
+    }
+    .l5-badge-teal {
+      background: #1D6F65;
+      color: #FFFFFF;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 5px;
+    }
+    .l5-badge-amber {
+      background: #E9C46A;
+      color: #1D2D44;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 5px;
+    }
+    .l5-badge-coral {
+      background: #B23F24;
+      color: #FFFFFF;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 5px;
+    }
+    .l5-meta {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      color: #435063;
+      margin-bottom: 10px;
+    }
+    .l5-metrics {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .l5-metric-box {
+      flex: 1;
+      background: #FAF6EE;
+      border: 1.5px solid #D9D2C5;
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .l5-metric-val {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 32px;
+      font-weight: 700;
+      color: #1D2D44;
+      line-height: 1.1;
+    }
+    .l5-metric-val.coral-ink {
+      color: #B23F24;
+    }
+    .l5-metric-sub {
+      font-size: 14px;
+      color: #435063;
+      margin-top: 2px;
+    }
+    .l5-note {
+      font-size: 14px;
+      color: #435063;
+    }
+    .l5-access-card {
+      background: #FAF6EE;
+      border: 2px solid #B23F24;
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .l5-access-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .l5-mono-sm {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      color: #1D2D44;
+      font-weight: 700;
+    }
+    .l5-log-card {
+      background: #F2ECE0;
+      border: 2px solid #1D2D44;
+      border-radius: 10px;
+      padding: 15px 16px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+    .l5-log-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 6px;
+      flex: 1;
+    }
+    .l5-log-row {
+      background: #FAF6EE;
+      border: 1.5px solid #1D2D44;
+      border-radius: 8px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .l5-log-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .l5-log-who {
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      font-weight: 700;
+      color: #1D2D44;
+    }
+    .l5-log-reason {
+      font-size: 14px;
+      color: #1D2D44;
+    }
+    .l5-log-foot {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1.5px solid #D9D2C5;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 14px;
+      color: #1B6E63;
+      font-weight: 700;
+    }
+    .l5-footer {
+      border-top: 1.5px solid #D9D2C5;
+      padding-top: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #435063;
+      display: flex;
+      justify-content: space-between;
+    }
+  </style>
+
+  <div id="root" data-composition-id="scene" data-width="960" data-height="540">
+    <div id="l5-bg" class="l5-bg" data-layout-ignore></div>
+    <div id="l5-clip" class="clip" data-start="0" data-duration="7.5" data-track-index="0">
+      <div id="l5-stage" class="l5-stage">
+        <div id="l5-header" class="l5-header">
+          <span class="l5-pill" data-var-text="lessonLabel">LESSON 5</span>
+          <h1 class="l5-title" data-var-text="title">Append-Only Review &amp; Access Control</h1>
+        </div>
+
+        <div class="l5-columns">
+          <div class="l5-left">
+            <div id="l5-evidence" class="l5-card">
+              <div class="l5-card-head">
+                <span class="l5-card-label">Incident shop-01</span>
+                <span class="l5-badge-teal">LOCKED</span>
+              </div>
+              <div class="l5-meta">Jan 8 · 00:00–00:10 UTC</div>
+              <div class="l5-metrics">
+                <div class="l5-metric-box">
+                  <div class="l5-metric-val">120</div>
+                  <div class="l5-metric-sub">requests (6×)</div>
+                </div>
+                <div class="l5-metric-box">
+                  <div class="l5-metric-val coral-ink">100</div>
+                  <div class="l5-metric-sub">404s (83%)</div>
+                </div>
+              </div>
+              <div class="l5-note">Cause unknown · check release log</div>
+            </div>
+
+            <div id="l5-access" class="l5-access-card">
+              <div class="l5-access-top">
+                <span class="l5-mono-sm">docs-only → shop-01</span>
+                <span id="l5-denied-badge" class="l5-badge-coral">403 DENIED</span>
+              </div>
+              <div class="l5-note">Server zone check · no shop data leaked</div>
+            </div>
+          </div>
+
+          <div class="l5-right">
+            <div id="l5-log" class="l5-log-card">
+              <div class="l5-card-head">
+                <span class="l5-card-label">Audit Log (Append-Only)</span>
+                <span class="l5-meta" style="margin:0;">never erased</span>
+              </div>
+
+              <div class="l5-log-rows">
+                <div id="l5-row-1" class="l5-log-row">
+                  <div class="l5-log-row-top">
+                    <span class="l5-log-who">00:15 UTC · Sam (shop)</span>
+                    <span class="l5-badge-amber">DISMISSED</span>
+                  </div>
+                  <div class="l5-log-reason">Release log confirms broken product link</div>
+                </div>
+
+                <div id="l5-row-2" class="l5-log-row">
+                  <div class="l5-log-row-top">
+                    <span class="l5-log-who">00:25 UTC · Sam (shop)</span>
+                    <span class="l5-badge-coral">REOPENED</span>
+                  </div>
+                  <div class="l5-log-reason">Errors continue after repair (Row 1 kept)</div>
+                </div>
+              </div>
+
+              <div id="l5-log-foot" class="l5-log-foot">
+                2 entries preserved · counts untouched
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="l5-footer" class="l5-footer">
+          <span>Separate facts from speculation</span>
+          <span>Permissions enforced on the server</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    window.__timelines = window.__timelines || {};
+    const tl = gsap.timeline({ paused: true });
+
+    // Entrance (0.0 -> 0.55s)
+    tl.fromTo("#l5-stage", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power2.out" }, 0);
+    tl.fromTo("#l5-header", { opacity: 0, y: -10 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 0.05);
+    tl.fromTo("#l5-evidence", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 0.15);
+    tl.fromTo("#l5-log", { opacity: 0, y: 12 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 0.25);
+    tl.fromTo("#l5-footer", { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power2.out" }, 0.35);
+
+    // Beat 1: Sam appends Row 1 (dismissed)
+    tl.fromTo("#l5-row-1", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 1.15);
+
+    // Beat 2: Sam appends Row 2 (reopened) while Row 1 stays intact
+    tl.fromTo("#l5-row-2", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 2.75);
+    tl.fromTo("#l5-log-foot", { opacity: 0 }, { opacity: 1, duration: 0.35, ease: "power2.out" }, 3.2);
+
+    // Beat 3: Unauthorized docs-only viewer blocked with 403 DENIED
+    tl.fromTo("#l5-access", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 4.25);
+    tl.fromTo("#l5-denied-badge", { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power2.out" }, 4.55);
+
+    // End hold (4.85 -> 6.85s), then clean fade-reset
+    tl.fromTo("#l5-stage", { opacity: 1 }, { opacity: 0, duration: 0.5, ease: "power2.inOut", immediateRender: false }, 6.9);
+
+    window.__timelines["scene"] = tl;
+  </script>
+</template>

@@ -13,5 +13,11 @@ __pycache__/
 generated/
 practice/
 
+# HyperFrames build caches and intermediate renders
+.hyperframes/
+animations/**/out.mp4
+animations/**/palette.png
+animations/**/node_modules/
+
 # macOS
 .DS_Store
