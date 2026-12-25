@@ -8,14 +8,16 @@ Moderate · [MyAutoWAF learning project](../README.md)
 
 ![7-day historical rule replay animation](../assets/anim-04-replay.gif)
 
-Before locking a side door to stop a disruptive group, the guard replays last week’s CCTV footage to check two things: "Would this lock have stopped the troublemakers?" (*coverage*) and "How many regular shoppers or delivery drivers would it have locked out?" (*collateral impact*).
+Before proposing a restriction, the guard checks how much of today's suspicious activity it would match. Then the guard checks last week's records to see how many earlier requests it would have matched.
 
-**Historical rule replay** tests every candidate rule against seven days of saved traffic using strict safety gates (coverage, historical impact, and zero verified-bot matches) before recommending it to a human.
+**Rule replay** measures coverage and known ordinary matches in the current incident. It separately measures historical matches across seven complete days, including verified bots, before recommending a rule to a human.
 
 ```mermaid
 flowchart LR
-    R["Candidate rule"] --> H["Replay on 7-day logbook"]
-    H --> G{"Coverage >= 80%, Prior <= 0.01%, 0 benign/bots?"}
+    R["Candidate rule"] --> C["Current incident: coverage and ordinary matches"]
+    R --> H["Seven-day history: matches, bots and completeness"]
+    C --> G{"All safety checks pass?"}
+    H --> G
     G -- "Pass" --> REC["Recommend for review"]
     G -- "Fail" --> W["Withhold rule (keep alert)"]
 ```

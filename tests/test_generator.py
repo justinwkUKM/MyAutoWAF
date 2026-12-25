@@ -68,3 +68,41 @@ def test_expected_scenarios_present(tmp_path: Path) -> None:
     }
     assert expected_labels.issubset(manifest["labels"].keys())
     assert set(manifest["zones"].keys()) == {"docs.test", "shop.test"}
+
+
+def test_chronological_splits_have_both_classes(tmp_path: Path) -> None:
+    generate_dataset(days=21, seed=42, out_dir=tmp_path)
+    classes = [set(), set(), set()]
+    incidents = [set(), set(), set()]
+    attacks = {"route_scan", "credential_stuffing", "mix_shift"}
+    with (tmp_path / "events.jsonl").open() as events, (tmp_path / "labels.jsonl").open() as labels:
+        for event_line, label_line in zip(events, labels, strict=True):
+            event, label = json.loads(event_line), json.loads(label_line)
+            day = int(event["ts"][8:10])
+            split = (day - 1) // 7
+            classes[split].add("attack" if label["label"] in attacks else "benign")
+            if label["label"] in attacks:
+                incidents[split].add(label["incident_id"])
+    assert all(group == {"attack", "benign"} for group in classes)
+    assert all(incidents[i].isdisjoint(incidents[j]) for i in range(3) for j in range(i + 1, 3))
+
+
+def test_scan_pivot_has_two_shared_anomalous_routes(tmp_path: Path) -> None:
+    generate_dataset(days=2, seed=42, out_dir=tmp_path)
+    windows = {}
+    with (tmp_path / "events.jsonl").open() as events, (tmp_path / "labels.jsonl").open() as labels:
+        for event_line, label_line in zip(events, labels, strict=True):
+            event, label = json.loads(event_line), json.loads(label_line)
+            if label["label"] != "route_scan":
+                continue
+            minute = int(event["ts"][14:16]) // 10 * 10
+            window = windows.setdefault(minute, {"fingerprints": set(), "pairs": set(), "statuses": []})
+            window["fingerprints"].add(event["ja4"])
+            if event["route"] != "/unmatched":
+                window["pairs"].add((event["method"], event["route"]))
+            window["statuses"].append(event["status"])
+    before, after = windows[10], windows[20]
+    assert len(windows) == 4
+    assert before["fingerprints"].isdisjoint(after["fingerprints"])
+    assert len(before["pairs"] & after["pairs"]) >= 2
+    assert all(sum(400 <= status < 500 for status in w["statuses"]) > len(w["statuses"]) / 2 for w in (before, after))

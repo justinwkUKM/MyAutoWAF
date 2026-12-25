@@ -15,9 +15,12 @@ Suppose two assistants summarize the logbook for the manager. If they disagree, 
 ```mermaid
 flowchart LR
     E["Stored evidence"] --> V["Two local reviewers"]
-    V --> C{"Unanimous alert + exact schema match?"}
-    C -- "Yes" --> OK["Verified explanation"]
-    C -- "No / Timeout" --> FB["Human review + template fallback"]
+    V --> C{"Reviewer decisions"}
+    C -- "Both alert" --> CH["Validate explanation and evidence"]
+    CH -- "Valid" --> OK["Explanation for review"]
+    CH -- "Invalid / timeout" --> FB["Template fallback"]
+    C -- "Both benign" --> BEN["Record for evaluation"]
+    C -- "Disagreement / abstention / timeout" --> HR["Human review"]
 ```
 
 ## 1. Choose the supported explanation

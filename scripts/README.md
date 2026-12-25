@@ -8,7 +8,7 @@
 python3 scripts/generate_traffic.py --days 8 --seed 42 --out-dir generated
 ```
 
-For multi-week ML ranking splits in [Stage 6](../lessons/06-ranking.md), pass `--days 21`.
+For multi-week ML ranking splits in [Stage 6](../lessons/06-ranking.md), pass `--days 21`. One explicit split uses days 1–7 for training, 8–14 for validation, and 15–21 for testing. Each period includes independently identified scenarios and normal traffic. Evaluate on more varied data before drawing conclusions about a model.
 
 ## Output files
 

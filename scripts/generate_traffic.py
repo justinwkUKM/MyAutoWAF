@@ -171,7 +171,9 @@ def generate_dataset(days: int = 8, seed: int = 42, out_dir: Path | str = "gener
                     )
 
             # 2. Labeled scenarios on the final day (and earlier days if multi-week)
-            is_scenario_day = day_idx == incident_day or (days >= 14 and day_idx in (days - 4, days - 2))
+            # For 21+ days, put independent incidents in each seven-day period.
+            # Shorter fixtures retain a quiet baseline and a final incident day.
+            is_scenario_day = day_idx == incident_day or (days >= 21 and day_idx % 7 == 3)
             if not is_scenario_day:
                 continue
 
@@ -247,7 +249,7 @@ def generate_dataset(days: int = 8, seed: int = 42, out_dir: Path | str = "gener
             if win_in_day in (60, 61, 62, 63):
                 ja4, browser = SCAN_JA4_A if win_in_day in (60, 61) else SCAN_JA4_B
                 for i in range(95):
-                    route = "/unmatched" if i % 5 != 0 else "/search"
+                    route = ("/unmatched", "/search", "/products/{id}")[i % 3]
                     status = 404 if route == "/unmatched" else 404 if rng.random() < 0.8 else 200
                     write_event(
                         ef,
