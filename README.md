@@ -29,7 +29,7 @@ The shop received six times its usual traffic (120 ÷ 20). About 83% of its requ
 
 ## How to practice
 
-The eight lessons contain **40 practice sections, 120 exercises and eight mini-projects**. Each section starts with one idea and a worked example. Choose your pace.
+The eight lessons contain **40 practice sections, 120 exercises and eight mini-projects** (plus an optional [Lesson 0 primer](lessons/00-stateless-waf.md) on stateless vs. stateful WAFs). Each section starts with one idea and a worked example. Choose your pace.
 
 1. **Easy** — Use the example to answer a question or reproduce a result.
 2. **Moderate** — Change one input and predict what will happen before you try it.
@@ -68,6 +68,7 @@ flowchart LR
 
 | Stage | Level | What you’ll do |
 | --- | --- | --- |
+| [0. Stateless vs. stateful WAF](lessons/00-stateless-waf.md) | Easy · optional | Compare single-request signature rules with stateful pattern detection. |
 | [1. Read and store web requests](lessons/01-events.md) | Easy | Read one request and save a week of examples in PostgreSQL. |
 | [2. Learn what normal looks like](lessons/02-baselines.md) | Easy | Compare two sites using ten-minute windows. |
 | [3. Decide when to raise an alert](lessons/03-detection.md) | Moderate | Write and test a detector in Python. |
@@ -77,7 +78,7 @@ flowchart LR
 | [7. Check an AI explanation](lessons/07-explanations.md) | Advanced | Reject explanations that invent evidence. |
 | [8. Simulate a temporary rule](lessons/08-simulation.md) | Advanced · optional | Test expiry, rollback and the stop switch offline. |
 
-**First session** — Start with [lesson 1](lessons/01-events.md). Stop after finding event 1 if you want a short session. Continue with the design exercises and the import receipt when you’re ready.
+**First session** — New to WAFs? Start with the ten-minute [Lesson 0 primer](lessons/00-stateless-waf.md). Otherwise start with [lesson 1](lessons/01-events.md), stop after finding event 1 if you want a short session, and continue with the design exercises and the import receipt when you’re ready.
 
 ## How the project grows
 

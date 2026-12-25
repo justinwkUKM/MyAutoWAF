@@ -452,4 +452,4 @@ Use the valid events to explain which counts belong in each site’s history in 
 
 ---
 
-[Course overview](../README.md)  |  Next · [2. Learn what normal looks like](02-baselines.md)
+Previous · [0. Stateless vs. stateful WAF](00-stateless-waf.md)  |  [Course overview](../README.md)  |  Next · [2. Learn what normal looks like](02-baselines.md)
