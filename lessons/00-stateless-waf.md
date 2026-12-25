@@ -6,6 +6,8 @@ Easy · optional primer · [MyAutoWAF learning project](../README.md)
 
 ## Before you start · The big picture
 
+![Caught & Missed vs. No Memory comic](../assets/lesson-00-stateless.jpg)
+
 Imagine a guard at the door of the corner shop (`shop.test`) checking every bag against a list of banned items, then immediately forgetting the visit as soon as the door closes. That catches obvious contraband on the spot, but it cannot notice that 100 empty-handed visits just rattled every locked back door in ten minutes.
 
 A **stateless WAF** inspects one HTTP request at a time against known signatures or rules with no memory of earlier traffic. A **stateful WAF** adds a second layer—remembering recent windows and baselines to spot patterns that look completely normal one request at a time. Production defenses use both together.
