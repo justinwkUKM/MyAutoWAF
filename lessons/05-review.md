@@ -4,6 +4,19 @@ Moderate · [MyAutoWAF learning project](../README.md)
 
 **Goal** — Help a reviewer make one decision and preserve the reason. Start on paper before building a screen.
 
+## Before you start · The big picture
+
+When the guard hands a report to the store manager, it lists only observed numbers ("120 visitors, 100 turned away") without guessing why—the door lock might simply be jammed after morning repairs. Every decision (dismiss, reopen) is written in ink on a new line in the ledger, never erased.
+
+**Human-in-the-loop review** separates facts from speculation, enforces per-site read and review permissions on the server, and records every change in an **append-only audit log** with idempotent notifications.
+
+```mermaid
+flowchart LR
+    C["Incident card (counts + history)"] --> A{"Authorized for site?"}
+    A -- "Yes" --> D["Decision appended to audit log"]
+    A -- "No" --> X["Denied (no site data exposed)"]
+```
+
 ## 1. Write the smallest useful incident card
 
 **Key idea** — A reviewer needs enough context to investigate without assuming a cause.

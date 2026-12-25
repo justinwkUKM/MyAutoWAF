@@ -4,6 +4,20 @@ Advanced · [MyAutoWAF learning project](../README.md)
 
 **Goal** — Decide which claims a reviewer can verify before connecting a language model.
 
+## Before you start · The big picture
+
+Suppose two assistants summarize the logbook for the manager. If they disagree, or if an assistant writes "120 intruders" when the logbook says "100 errors in 120 requests," the manager discards the summary and reads the original logbook directly.
+
+**Grounded AI verification** treats language models as untrusted narrators: outputs must pass strict schema and evidence-ID checks against stored counts, and any mismatch, disagreement, or timeout falls back to a deterministic template.
+
+```mermaid
+flowchart LR
+    E["Stored evidence"] --> V["Two local reviewers"]
+    V --> C{"Unanimous + exact schema match?"}
+    C -- "Yes" --> OK["Verified explanation"]
+    C -- "No / Timeout" --> FB["Human review + template fallback"]
+```
+
 ## 1. Choose the supported explanation
 
 **Key idea** — Each claim must be supported at the level of detail it asserts.

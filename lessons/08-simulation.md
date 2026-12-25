@@ -4,6 +4,20 @@ Advanced · optional · [MyAutoWAF learning project](../README.md)
 
 **Goal** — Decide exactly when a temporary rule stops applying. Use a simulated clock and saved events only.
 
+## Before you start · The big picture
+
+Before ever installing an automatic door gate, the shop runs a dry-run on recorded footage with a 20-minute timer, a cap of one active gate per building, an automatic rollback if a regular customer is stopped, and a red master switch that stays off even if the power blinks.
+
+**Offline rule simulation** tracks each temporary rule over half-open `[start, end)` intervals in a persistent event log so expiry, rollback, per-site caps, and global stop switches behave identically across restarts without touching live traffic.
+
+```mermaid
+flowchart LR
+    A["Approved rule [start, expiry)"] --> S["Offline clock replay"]
+    S --> E{"Expiry, rollback, or global stop?"}
+    E -- "No" --> ACT["Simulated match (offline only)"]
+    E -- "Yes" --> RET["Retired (persisted across restarts)"]
+```
+
 ## 1. Draw the timeline
 
 **Key idea** — A time limit sets the latest possible end of a rule.

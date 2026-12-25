@@ -4,6 +4,19 @@ Moderate · [MyAutoWAF learning project](../README.md)
 
 **Goal** — Turn your pencil-and-paper decision into a detector you can test.
 
+## Before you start · The big picture
+
+A packed shop during a weekend sale is good news, not a break-in. The security guard only calls the manager when *both* the crowd jumps (3× normal) *and* at least half the visitors are turned away at the door—and bundles three noisy ten-minute stretches into one incident folder instead of ringing the bell three times.
+
+**Compound detection and incident grouping** pair a volume signal with an error-rate condition to separate benign surges from anomalies, then link consecutive windows into one traceable incident.
+
+```mermaid
+flowchart LR
+    W["10-min window"] --> C{"Volume >= 3x AND Errors >= 50%?"}
+    C -- "Yes" --> R["REVIEW (group up to 3 windows)"]
+    C -- "No" --> Q["QUIET"]
+```
+
 ## 1. Check the rule in isolation
 
 **Key idea** — A two-condition detector should be tested at both boundaries.

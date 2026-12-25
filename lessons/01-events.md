@@ -4,6 +4,19 @@ Easy · [MyAutoWAF learning project](../README.md)
 
 **Goal** — Read a single event, then explain how the database keeps repeat imports from counting it twice.
 
+## Before you start · The big picture
+
+Think of a corner shop (`shop.test`) and a public library (`docs.test`) that each hand out numbered paper tickets (`#1, #2, #3…`) at the door. If shop ticket `#7` gets scanned twice by mistake, the logbook must still count only one visit—yet library ticket `#7` is a completely different visitor.
+
+In a stateful WAF, reliable telemetry starts with **idempotent event identity**: keying every stored row by `(site, event_id)` ensures retries never inflate traffic counts while keeping separate sites independent.
+
+```mermaid
+flowchart LR
+    A["Shop Ticket #7 (x2)"] --> C["Logbook · Key: (Site, ID)"]
+    B["Library Ticket #7"] --> C
+    C --> D["2 saved rows (duplicate skipped)"]
+```
+
 ## 1. Read one request before installing anything
 
 **Key idea** — An event ID is meaningful within the site that issued it.

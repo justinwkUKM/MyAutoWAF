@@ -4,6 +4,20 @@ Moderate · [MyAutoWAF learning project](../README.md)
 
 **Goal** — Decide whether to recommend a rule when two options cover the same unusual activity.
 
+## Before you start · The big picture
+
+Before locking a side door to stop a disruptive group, the guard replays last week’s CCTV footage to check two things: "Would this lock have stopped the troublemakers?" (*coverage*) and "How many regular shoppers or delivery drivers would it have locked out?" (*collateral impact*).
+
+**Historical rule replay** tests every candidate rule against seven days of saved traffic using strict safety gates (coverage, historical impact, and zero verified-bot matches) before recommending it to a human.
+
+```mermaid
+flowchart LR
+    R["Candidate rule"] --> H["Replay on 7-day logbook"]
+    H --> G{"Coverage >= 80%, Prior <= 0.01%, 0 bots?"}
+    G -- "Pass" --> REC["Recommend for review"]
+    G -- "Fail" --> W["Withhold rule (keep alert)"]
+```
+
 ## 1. Predict the trade-off
 
 **Key idea** — Coverage and impact answer different questions about the same candidate.

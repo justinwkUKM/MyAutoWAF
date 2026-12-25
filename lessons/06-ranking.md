@@ -4,6 +4,19 @@ Advanced · [MyAutoWAF learning project](../README.md)
 
 **Goal** — Decide whether a model improves a reviewer’s limited daily queue.
 
+## Before you start · The big picture
+
+The manager only has time to inspect 3 incident folders before closing. Putting the 3 real problems at the top of the stack saves the day (*ranking*), but no amount of sorting can surface a 4th problem that the guard never wrote down (*upstream recall limit*).
+
+**Budgeted evaluation** compares a model against existing rules under the same daily review cap using **precision** and **end-to-end recall**, tested on strictly **chronological splits** to prevent future leakage.
+
+```mermaid
+flowchart LR
+    ALL["4 real incidents (A, C, E, F)"] --> Q["Queue: A..E (F missed upstream)"]
+    Q --> B["Top-3 daily budget"]
+    B --> M["Precision = hits / 3 · Recall = hits / 4"]
+```
+
 ## 1. Rank before you train
 
 **Key idea** — An ordering only matters when it changes what the reviewer sees.
