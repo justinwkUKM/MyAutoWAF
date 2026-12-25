@@ -13,7 +13,7 @@ Before locking a side door to stop a disruptive group, the guard replays last we
 ```mermaid
 flowchart LR
     R["Candidate rule"] --> H["Replay on 7-day logbook"]
-    H --> G{"Coverage >= 80%, Prior <= 0.01%, 0 bots?"}
+    H --> G{"Coverage >= 80%, Prior <= 0.01%, 0 benign/bots?"}
     G -- "Pass" --> REC["Recommend for review"]
     G -- "Fail" --> W["Withhold rule (keep alert)"]
 ```
