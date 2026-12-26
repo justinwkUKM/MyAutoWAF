@@ -1,0 +1,57 @@
+name: myautowaf-lesson09
+services:
+  origin:
+    build: .
+    command: ["demo_site:app", "--port", "8001"]
+    networks: [shop]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/')"]
+      interval: 3s
+      timeout: 2s
+      retries: 15
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: demo
+      POSTGRES_USER: lab
+      POSTGRES_PASSWORD: ${LAB_DB_PASSWORD:?Create deployment/.env as shown in Lesson 9}
+    volumes:
+      - history:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/01-lab.sql:ro
+    networks: [history]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lab -d demo -h 127.0.0.1"]
+      interval: 3s
+      timeout: 2s
+      retries: 15
+  waf:
+    build: .
+    command: ["waf_proxy:app", "--port", "8080"]
+    environment:
+      ORIGIN_URL: ${ORIGIN_URL:-http://origin:8001}
+      WAF_MODE: ${WAF_MODE:-alert}
+      WAF_LAYERS: ${WAF_LAYERS:-both}
+      PGHOST: db
+      PGDATABASE: demo
+      PGUSER: lab
+      PGPASSWORD: ${LAB_DB_PASSWORD:?Create deployment/.env as shown in Lesson 9}
+    ports:
+      - "127.0.0.1:${WAF_PORT:-18080}:8080"
+    networks: [default, shop, history]
+    depends_on:
+      db:
+        condition: service_healthy
+      origin:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/')"]
+      interval: 3s
+      timeout: 2s
+      retries: 15
+networks:
+  shop:
+    internal: true
+  history:
+    internal: true
+volumes:
+  history:

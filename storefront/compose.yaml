@@ -1,0 +1,40 @@
+name: forma-store
+services:
+  database:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: forma
+      POSTGRES_USER: forma
+      POSTGRES_PASSWORD: ${STORE_PASSWORD:?Create a .env file as shown in the shop README}
+    volumes:
+      - orders:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/01-store.sql:ro
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "forma", "-d", "forma"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+  store:
+    build: .
+    environment:
+      PGHOST: database
+      PGDATABASE: forma
+      PGUSER: forma
+      PGPASSWORD: ${STORE_PASSWORD:?Set STORE_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${STORE_PORT:-18090}:8080"
+    networks: [default, data]
+    depends_on:
+      database:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/api/products')"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+networks:
+  data:
+    internal: true
+volumes:
+  orders:

@@ -23,13 +23,18 @@ jobs:
       - name: Run pytest
         run: PYTHONPATH=. pytest -q tests
 
+      - name: Check the local WAF deployment
+        run: |
+          bash -n deployment/deploy-cloud.sh
+          python tests/check_deployment.py
+
       - name: Check relative Markdown links
         run: |
           python - <<'PY'
           import re
           from pathlib import Path
 
-          md_files = [Path("README.md"), *sorted(Path("lessons").glob("*.md")), *sorted(Path("scripts").glob("*.md"))]
+          md_files = [Path("README.md"), *sorted(Path("lessons").glob("*.md")), *sorted(Path("scripts").glob("*.md")), *sorted(Path("deployment").glob("*.md"))]
           link_re = re.compile(r'\[[^\]]+\]\(([^)]+)\)')
           errors = []
           for md in md_files:

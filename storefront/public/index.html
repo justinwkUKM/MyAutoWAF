@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#faf9f6">
+<meta name="description" content="Discover Forma's edit of ceramics, glassware, lighting and textiles for the home.">
+<title>Forma — Objects for everyday life</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233d4935'/%3E%3Ctext x='7' y='26' font-family='serif' font-size='28' fill='white'%3EF%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/store.css">
+<script src="/assets/store.js" defer></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="search" viewBox="0 0 24 24"><circle cx="10.75" cy="10.75" r="7.5"/><path d="m16.2 16.2 5 5"/></symbol>
+<symbol id="heart" viewBox="0 0 24 24"><path d="M12 21 3.4 12.4C-2 6.5 6.3-.2 12 6.2 17.7-.2 26 6.5 20.6 12.4Z"/></symbol>
+<symbol id="bag" viewBox="0 0 24 24"><path d="M4 7h16l1 14H3L4 7ZM8.4 9V5.8a3.6 3.6 0 0 1 7.2 0V9"/></symbol>
+<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+<symbol id="menu" viewBox="0 0 24 24"><path d="M2 6h20M2 12h20M2 18h20"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+</svg>
+<a class="skip" href="#collection">Skip to collection</a>
+<div class="shipping">Complimentary delivery on orders of RM 300 or more</div>
+<header>
+  <button class="icon mobile" data-action="menu" aria-label="Menu"><svg><use href="#menu"/></svg></button>
+  <a class="wordmark" href="/">Forma</a>
+  <nav aria-label="Collections">
+    <button data-category="All">Shop all</button>
+    <button data-category="Ceramics">Ceramics</button>
+    <button data-category="Glassware">Glassware</button>
+    <button data-category="Textiles">Textiles</button>
+    <button data-category="Lighting">Lighting</button>
+  </nav>
+  <div class="tools">
+    <button class="icon" data-action="search" aria-label="Search"><svg><use href="#search"/></svg></button>
+    <button class="icon" data-action="saved" aria-label="Saved items"><svg><use href="#heart"/></svg><span id="saved-dot" hidden></span></button>
+    <button class="icon" data-action="bag" aria-label="Shopping bag"><svg><use href="#bag"/></svg><span id="count">0</span></button>
+  </div>
+</header>
+<main>
+  <section class="hero" aria-label="Home collection">
+    <div class="intro">
+      <p class="eyebrow">The home collection</p>
+      <h1>Objects for<br><em>everyday life.</em></h1>
+      <a class="primary" href="#collection" data-category="All">Shop the collection</a>
+    </div>
+  </section>
+  <section id="collection">
+    <div class="toolbar">
+      <div class="line"><h2 id="heading">Shop all</h2><span id="number" aria-live="polite"></span></div>
+      <label class="sort"><span>Sort by</span>
+        <select id="sort" aria-label="Sort products">
+          <option value="featured">Featured</option>
+          <option value="ascending">Price, low to high</option>
+          <option value="descending">Price, high to low</option>
+          <option value="name">Name, A to Z</option>
+        </select>
+        <svg><use href="#down"/></svg>
+      </label>
+    </div>
+    <div class="grid" id="products" aria-live="polite">Loading collection…</div>
+    <noscript>Please turn on JavaScript to shop this collection.</noscript>
+  </section>
+</main>
+<footer>
+  <a class="wordmark" href="/">Forma</a>
+  <div class="links">
+    <button data-action="orders">My orders</button>
+    <button data-action="shipping">Delivery &amp; collection</button>
+    <button data-action="about">About Forma</button>
+  </div>
+  <p>Kuala Lumpur · MYR</p>
+</footer>
+<dialog aria-labelledby="panel-title">
+  <div class="panel-header">
+    <h2 id="panel-title"></h2>
+    <button class="icon" data-action="close" aria-label="Close"><svg><use href="#close"/></svg></button>
+  </div>
+  <div id="panel"></div>
+</dialog>
+</body>
+</html>

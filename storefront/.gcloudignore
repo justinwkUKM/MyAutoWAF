@@ -1,0 +1,10 @@
+*
+!.dockerignore
+!Dockerfile
+!requirements.txt
+!app.py
+!public/
+!public/*.webp
+!public/*.html
+!public/*.css
+!public/*.js
