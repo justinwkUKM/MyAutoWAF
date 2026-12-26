@@ -1,9 +1,9 @@
-"""Stage 7: Dual-reviewer voting and strict evidence-grounded explanation validation."""
+"""Stage 7: Dual-reviewer voting and strict citation-verified explanation guard."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import AbstractSet, Any, Literal
+from typing import AbstractSet, Any, Literal, Mapping
 
 Verdict = Literal["alert", "benign", "abstain"]
 RouteDecision = Literal["explain", "record_benign", "escalate_human"]
@@ -36,21 +36,61 @@ def validate_counts_answer(answer: Any, evidence: dict[str, int]) -> bool:
 
 
 @dataclass(frozen=True)
+class EvidenceRecord:
+    """Authoritative evidence snapshot scoped to one zone, incident, and version."""
+
+    evidence_id: str
+    zone: str
+    incident_id: str
+    evidence_version: str
+    claims: dict[str, int]
+
+
+@dataclass(frozen=True)
 class ExplanationResult:
     source: Literal["verified", "fallback"]
     text: str
+    failed_checks: tuple[str, ...] = ()
 
 
 def build_grounded_explanation(
     answer: Any,
     *,
     evidence: dict[str, int],
-    valid_evidence_ids: AbstractSet[str],
-    cited_evidence_ids: AbstractSet[str] | None = None,
+    zone: str,
+    incident_id: str,
+    evidence_version: str,
+    evidence_records: Mapping[str, EvidenceRecord],
+    cited_evidence_ids: AbstractSet[str] | None,
 ) -> ExplanationResult:
-    """Render counts from authoritative evidence, falling back if validation fails."""
-    fallback_text = f"{evidence['errors']} errors in {evidence['requests']} requests"
-    ids_ok = cited_evidence_ids is None or cited_evidence_ids.issubset(valid_evidence_ids)
-    if ids_ok and validate_counts_answer(answer, evidence):
-        return ExplanationResult(source="verified", text=fallback_text)
-    return ExplanationResult(source="fallback", text=fallback_text)
+    """Render counts from authoritative evidence, requiring valid nonempty citations.
+
+    Every cited ID must exist in evidence_records, belong to the exact
+    (zone, incident_id, evidence_version), and support the claimed counts.
+    Missing, empty, unrelated, or unsupported citations trigger fallback.
+    """
+    template_text = f"{evidence['errors']} errors in {evidence['requests']} requests"
+    failed: list[str] = []
+
+    if not validate_counts_answer(answer, evidence):
+        failed.append("INVALID_COUNTS_SCHEMA")
+
+    if cited_evidence_ids is None or len(cited_evidence_ids) == 0:
+        failed.append("MISSING_CITATIONS")
+    else:
+        for cid in sorted(cited_evidence_ids):
+            rec = evidence_records.get(cid)
+            if rec is None:
+                failed.append(f"UNKNOWN_CITATION:{cid}")
+            elif (
+                rec.zone != zone
+                or rec.incident_id != incident_id
+                or rec.evidence_version != evidence_version
+            ):
+                failed.append(f"UNRELATED_CITATION:{cid}")
+            elif rec.claims != answer:
+                failed.append(f"UNSUPPORTED_CLAIM:{cid}")
+
+    if not failed:
+        return ExplanationResult(source="verified", text=template_text, failed_checks=())
+    return ExplanationResult(source="fallback", text=template_text, failed_checks=tuple(failed))

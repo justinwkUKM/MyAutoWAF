@@ -1,4 +1,4 @@
-"""Verification test suite for the MyAutoWAF reference implementations (Stages 1–8)."""
+"""Verification test suite for the MyAutoWAF reference implementations (Stages 1–8 + Phases 1–2)."""
 
 from __future__ import annotations
 
@@ -10,13 +10,26 @@ import pytest
 
 from myautowaf.baselines import bucket_events, compute_baseline, floor_to_window
 from myautowaf.detector import Candidate, evaluate_window, group_candidates
-from myautowaf.explanations import build_grounded_explanation, route_dual_review, validate_counts_answer
+from myautowaf.explanations import (
+    EvidenceRecord,
+    build_grounded_explanation,
+    route_dual_review,
+    validate_counts_answer,
+)
 from myautowaf.importer import ImportReceipt, InMemoryEventStore
+from myautowaf.policy import RuleApproval, evaluate_policy
 from myautowaf.ranking import IncidentSpan, chronological_split, evaluate_ranking
-from myautowaf.replay import CandidateRule, replay_rule
+from myautowaf.replay import CandidateRule, HistoryCoverage, build_history_coverage, replay_rule
 from myautowaf.review import IncidentRecord, ReviewService, Reviewer
 from myautowaf.simulator import OfflineRuleSimulator
 from scripts.generate_traffic import STUFFING_ASN, STUFFING_JA4, generate_dataset
+
+
+def _seven_day_coverage(zone: str = "shop.test") -> HistoryCoverage:
+    start = datetime(2026, 1, 1, 0, 0, tzinfo=timezone.utc)
+    end = start + timedelta(days=7)
+    statuses = {start + timedelta(minutes=10 * i): "complete" for i in range(7 * 144)}
+    return build_history_coverage(zone=zone, start_ts=start, end_ts=end, window_statuses=statuses)
 
 
 # --- Stage 1: Import receipts & allowlist redaction ---
@@ -85,8 +98,6 @@ def test_stage3_incident_grouping_cap_and_overlap() -> None:
     incidents = group_candidates(cands)
     assert [len(i.candidates) for i in incidents] == [3, 1]
 
-    # Changed group with 2 shared normalized pairs + same error class merges;
-    # '/unmatched' does not count toward overlap.
     shared = frozenset({("GET", "/products/{id}"), ("GET", "/search"), ("GET", "/unmatched")})
     merge_pair = [
         Candidate("shop.test", "scan", t0, "g1", shared, "4xx"),
@@ -94,7 +105,6 @@ def test_stage3_incident_grouping_cap_and_overlap() -> None:
     ]
     assert len(group_candidates(merge_pair)) == 1
 
-    # Different zone stays separate even with identical overlap
     diff_zone = [
         Candidate("shop.test", "scan", t0, "g1", shared, "4xx"),
         Candidate("docs.test", "scan", t0 + timedelta(minutes=10), "g2", shared, "4xx"),
@@ -102,7 +112,7 @@ def test_stage3_incident_grouping_cap_and_overlap() -> None:
     assert len(group_candidates(diff_zone)) == 2
 
 
-# --- Stage 4: Replay safety gates & exact integer threshold ---
+# --- Stage 4 & Phase 1: Enforceable 7-day coverage, exact 0.01% boundary & verified bots ---
 
 
 def test_stage4_exact_threshold_and_safety_gates() -> None:
@@ -110,22 +120,57 @@ def test_stage4_exact_threshold_and_safety_gates() -> None:
     susp = [{"zone": "shop.test", "asn": 64542, "ja4": "bad", "verified_bot": False} for _ in range(10)]
     hist_9999 = [{"zone": "shop.test", "asn": 64512, "ja4": "ok", "verified_bot": False} for _ in range(9998)]
     hist_9999.append({"zone": "shop.test", "asn": 64542, "ja4": "bad", "verified_bot": False})
+    cov = _seven_day_coverage("shop.test")
 
     # 1 / 9999 > 0.01% even though it rounds to 0.01% at 2 decimal places
-    res_over = replay_rule(rule, suspicious_events=susp, benign_now_events=[], historical_events=hist_9999)
+    res_over = replay_rule(rule, suspicious_events=susp, benign_now_events=[], historical_events=hist_9999, coverage=cov)
     assert res_over.recommended is False
     assert "HISTORICAL_IMPACT_TOO_HIGH" in res_over.reasons
 
     # 1 / 10000 == 0.01% exactly -> passes
     hist_10000 = hist_9999 + [{"zone": "shop.test", "asn": 64512, "ja4": "ok", "verified_bot": False}]
-    res_ok = replay_rule(rule, suspicious_events=susp, benign_now_events=[], historical_events=hist_10000)
+    res_ok = replay_rule(rule, suspicious_events=susp, benign_now_events=[], historical_events=hist_10000, coverage=cov)
     assert res_ok.recommended is True
 
     # Verified bot match blocks recommendation even at 0.01%
     hist_bot = hist_10000[:-1] + [{"zone": "shop.test", "asn": 64542, "ja4": "bad", "verified_bot": True}]
-    res_bot = replay_rule(rule, suspicious_events=susp, benign_now_events=[], historical_events=hist_bot)
+    res_bot = replay_rule(rule, suspicious_events=susp, benign_now_events=[], historical_events=hist_bot, coverage=cov)
     assert res_bot.recommended is False
     assert "MATCHES_VERIFIED_BOT" in res_bot.reasons
+
+
+def test_phase1_replay_coverage_enforcement() -> None:
+    rule = CandidateRule("narrow", "shop.test", {"asn": 64542, "ja4": "bad"})
+    susp = [{"zone": "shop.test", "asn": 64542, "ja4": "bad", "verified_bot": False} for _ in range(10)]
+    hist = [{"zone": "shop.test", "asn": 64512, "ja4": "ok", "verified_bot": False} for _ in range(10000)]
+
+    start = datetime(2026, 1, 1, 0, 0, tzinfo=timezone.utc)
+    end_7d = start + timedelta(days=7)
+
+    # 1. Seven complete days (including a known-empty window, still traffic on all 7 days) -> qualifies
+    statuses_7d = {start + timedelta(minutes=10 * i): "complete" for i in range(7 * 144)}
+    statuses_7d[start + timedelta(minutes=10)] = "empty"
+    cov_7d = build_history_coverage(zone="shop.test", start_ts=start, end_ts=end_7d, window_statuses=statuses_7d)
+    assert cov_7d.known_empty_windows == 1 and cov_7d.missing_windows == 0 and cov_7d.days_with_traffic == 7
+    assert replay_rule(rule, suspicious_events=susp, benign_now_events=[], historical_events=hist, coverage=cov_7d).recommended is True
+
+    # 2. Six days only -> withheld
+    end_6d = start + timedelta(days=6)
+    statuses_6d = {start + timedelta(minutes=10 * i): "complete" for i in range(6 * 144)}
+    cov_6d = build_history_coverage(zone="shop.test", start_ts=start, end_ts=end_6d, window_statuses=statuses_6d)
+    res_6d = replay_rule(rule, suspicious_events=susp, benign_now_events=[], historical_events=hist, coverage=cov_6d)
+    assert res_6d.recommended is False and "INCOMPLETE_HISTORY" in res_6d.reasons
+
+    # 3. Missing interval (1 window dropped) -> withheld
+    statuses_gap = dict(statuses_7d)
+    statuses_gap[start + timedelta(hours=12)] = "missing"
+    cov_gap = build_history_coverage(zone="shop.test", start_ts=start, end_ts=end_7d, window_statuses=statuses_gap)
+    res_gap = replay_rule(rule, suspicious_events=susp, benign_now_events=[], historical_events=hist, coverage=cov_gap)
+    assert res_gap.recommended is False and "INCOMPLETE_HISTORY" in res_gap.reasons
+
+    # 4. Unknown coverage (None) -> withheld
+    res_unknown = replay_rule(rule, suspicious_events=susp, benign_now_events=[], historical_events=hist, coverage=None)
+    assert res_unknown.recommended is False and "UNKNOWN_COVERAGE" in res_unknown.reasons
 
 
 # --- Stage 5: Zone isolation, audit trail & idempotent alerts ---
@@ -212,10 +257,10 @@ def test_stage6_ranking_and_chronological_split() -> None:
     assert split.quarantined == ("cross",)
 
 
-# --- Stage 7: Dual-reviewer voting & strict schema validation ---
+# --- Stage 7 & Phase 1: Dual-reviewer voting & enforceable citation verification ---
 
 
-def test_stage7_voting_and_explanation_guard() -> None:
+def test_stage7_voting_and_citation_enforcement() -> None:
     verdicts = ("alert", "benign", "abstain")
     escalations = sum(1 for a in verdicts for b in verdicts if route_dual_review(a, b) == "escalate_human")
     assert escalations == 7
@@ -228,21 +273,39 @@ def test_stage7_voting_and_explanation_guard() -> None:
     assert validate_counts_answer({"requests": 120, "errors": 100, "action": "block"}, evidence) is False
     assert validate_counts_answer(None, evidence) is False
 
+    records = {
+        "ev-shop-v1": EvidenceRecord("ev-shop-v1", "shop.test", "shop-01", "v1", {"requests": 120, "errors": 100}),
+        "ev-shop-v2": EvidenceRecord("ev-shop-v2", "shop.test", "shop-01", "v2", {"requests": 120, "errors": 100}),
+        "ev-docs-v1": EvidenceRecord("ev-docs-v1", "docs.test", "docs-01", "v1", {"requests": 120, "errors": 0}),
+    }
+    good_answer = {"requests": 120, "errors": 100}
+
+    # Missing, empty, unrelated (wrong zone/version), and unknown citations all fall back
+    for bad_cites in (None, set(), {"ev-docs-v1"}, {"ev-shop-v2"}, {"ev-nonexistent"}):
+        res = build_grounded_explanation(
+            good_answer,
+            evidence=evidence,
+            zone="shop.test",
+            incident_id="shop-01",
+            evidence_version="v1",
+            evidence_records=records,
+            cited_evidence_ids=bad_cites,
+        )
+        assert res.source == "fallback"
+        assert res.text == "100 errors in 120 requests"
+
+    # Only valid scoped citation supporting the claimed counts earns verified
     res_ok = build_grounded_explanation(
-        {"requests": 120, "errors": 100},
+        good_answer,
         evidence=evidence,
-        valid_evidence_ids={"window-17"},
-        cited_evidence_ids={"window-17"},
+        zone="shop.test",
+        incident_id="shop-01",
+        evidence_version="v1",
+        evidence_records=records,
+        cited_evidence_ids={"ev-shop-v1"},
     )
     assert res_ok.source == "verified"
-
-    res_bad_ref = build_grounded_explanation(
-        {"requests": 120, "errors": 100},
-        evidence=evidence,
-        valid_evidence_ids={"window-17"},
-        cited_evidence_ids={"window-99"},
-    )
-    assert res_bad_ref.source == "fallback"
+    assert res_ok.failed_checks == ()
 
 
 # --- Stage 8: Persistent offline rule simulator ---
@@ -256,11 +319,9 @@ def test_stage8_simulator_expiry_rollback_stop_and_restart() -> None:
     assert sim.is_active("r1", 20) is False
     assert sim.is_active("r1", 5, history_complete=False) is False
 
-    # Per-zone capacity limit
     assert sim.activate(transition_id="t2", rule_id="r2", zone="shop.test", start_minute=5, expiry_minute=25) == "deferred_capacity"
     assert sim.activate(transition_id="t3", rule_id="r3", zone="docs.test", start_minute=5, expiry_minute=25) == "activated"
 
-    # Global stop persists across restart and clearing does not resurrect retired rules
     sim.trigger_global_stop(transition_id="t4", minute=10)
     restarted = OfflineRuleSimulator.restore(sim.snapshot())
     assert restarted.is_active("r1", 10) is False
@@ -270,6 +331,67 @@ def test_stage8_simulator_expiry_rollback_stop_and_restart() -> None:
     restarted.clear_global_stop(transition_id="t6", minute=12)
     assert restarted.is_active("r1", 13) is False
     assert restarted.is_active("r3", 13) is False
+
+
+# --- Phase 2: Deterministic policy engine across replay, review & simulation ---
+
+
+def test_phase2_deterministic_policy_traceability() -> None:
+    rule_v1 = CandidateRule("narrow", "shop.test", {"asn": 64542, "ja4": "bad"}, rule_version="r1")
+    susp = [{"zone": "shop.test", "asn": 64542, "ja4": "bad", "verified_bot": False} for _ in range(10)]
+    hist = [{"zone": "shop.test", "asn": 64512, "ja4": "ok", "verified_bot": False} for _ in range(10000)]
+    cov = _seven_day_coverage("shop.test")
+
+    passing_replay = replay_rule(rule_v1, suspicious_events=susp, benign_now_events=[], historical_events=hist, coverage=cov)
+    failing_replay = replay_rule(rule_v1, suspicious_events=susp, benign_now_events=[], historical_events=hist, coverage=None)
+    approval = RuleApproval("shop-01", "shop.test", "r1", "ev-1", "sam", "sub-1")
+    counts = {"requests": 120, "errors": 100}
+
+    # 1. Valid replay + matching approval + AI turned off -> reconstructable & simulation allowed
+    d_ok = evaluate_policy(
+        incident_id="shop-01", zone="shop.test", evidence_version="ev-1",
+        counts=counts, replay=passing_replay, approval=approval, ai_verdicts=None,
+    )
+    assert d_ok.rule_recommendation == "recommended"
+    assert d_ok.investigation_status == "open"
+    assert d_ok.simulation_allowed is True
+    assert d_ok.failed_checks == ()
+
+    # 2. Failed replay withholds rule even with two positive AI votes, while incident stays open
+    d_fail = evaluate_policy(
+        incident_id="shop-01", zone="shop.test", evidence_version="ev-1",
+        counts=counts, replay=failing_replay, approval=approval, ai_verdicts=("alert", "alert"),
+    )
+    assert d_fail.rule_recommendation == "withheld"
+    assert d_fail.investigation_status == "open"
+    assert d_fail.simulation_allowed is False
+    assert "UNKNOWN_COVERAGE" in d_fail.failed_checks
+
+    # 3. Global stop prevents simulation
+    d_stop = evaluate_policy(
+        incident_id="shop-01", zone="shop.test", evidence_version="ev-1",
+        counts=counts, replay=passing_replay, approval=approval, global_stop=True,
+    )
+    assert d_stop.simulation_allowed is False
+    assert "GLOBAL_STOP_ACTIVE" in d_stop.failed_checks
+
+    # 4. Changed evidence_version invalidates prior approval
+    d_stale_ev = evaluate_policy(
+        incident_id="shop-01", zone="shop.test", evidence_version="ev-2",
+        counts=counts, replay=passing_replay, approval=approval,
+    )
+    assert d_stale_ev.simulation_allowed is False
+    assert "STALE_APPROVAL" in d_stale_ev.failed_checks
+
+    # 5. Modified rule_version invalidates prior approval
+    rule_v2 = CandidateRule("narrow", "shop.test", {"asn": 64542, "ja4": "bad"}, rule_version="r2")
+    replay_v2 = replay_rule(rule_v2, suspicious_events=susp, benign_now_events=[], historical_events=hist, coverage=cov)
+    d_stale_rule = evaluate_policy(
+        incident_id="shop-01", zone="shop.test", evidence_version="ev-1",
+        counts=counts, replay=replay_v2, approval=approval,
+    )
+    assert d_stale_rule.simulation_allowed is False
+    assert "STALE_APPROVAL" in d_stale_rule.failed_checks
 
 
 # --- End-to-end check with generated synthetic traffic ---
@@ -294,6 +416,14 @@ def test_end_to_end_generated_credential_stuffing_replay(tmp_path: Path) -> None
         and label_by_key[(e["zone"], e["event_id"])] == "normal"
     ]
 
+    buckets = bucket_events(shop_hist)
+    assert len(buckets) == 7 * 144
+
+    start_ts = datetime(2026, 1, 1, 0, 0, tzinfo=timezone.utc)
+    end_ts = datetime(2026, 1, 8, 0, 0, tzinfo=timezone.utc)
+    window_statuses = {ts: "complete" for (_, ts) in buckets}
+    cov = build_history_coverage(zone="shop.test", start_ts=start_ts, end_ts=end_ts, window_statuses=window_statuses)
+
     narrow_rule = CandidateRule(
         "stuffing-asn-ja4",
         "shop.test",
@@ -304,12 +434,9 @@ def test_end_to_end_generated_credential_stuffing_replay(tmp_path: Path) -> None
         suspicious_events=stuffing_susp,
         benign_now_events=stuffing_benign_now,
         historical_events=shop_hist,
+        coverage=cov,
     )
     assert res.recommended is True
     assert res.suspicious_hits == len(stuffing_susp)
     assert res.prior_hits == 0
     assert res.benign_now_hits == 0
-
-    # Verify bucket_events aggregates cleanly on generated data
-    buckets = bucket_events(shop_hist)
-    assert len(buckets) == 7 * 144

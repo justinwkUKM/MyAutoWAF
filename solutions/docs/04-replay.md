@@ -9,7 +9,7 @@
 
 - **Allowlisted rule fields only:** `CandidateRule` restricts conditions to `(method, route, asn, ja4, browser_family)` scoped to one `zone`, rejecting raw IP addresses or unsupported fields.
 - **Exact integer math before display rounding:** Coverage uses `susp_hits * 100 >= len(susp) * 80` (≥80%) and historical impact uses `prior_hits * 10000 <= len(hist)` (≤0.01%). This catches edge cases like `1 / 9999`, which rounds to `0.01%` for display but exceeds the true limit.
-- **All five safety gates required:** A rule is recommended only when history is complete and nonempty, coverage ≥80%, historical impact ≤0.01%, zero current benign matches, and zero verified-bot matches. Failed rules return explicit `reasons` codes while leaving the incident intact.
+- **All five safety gates + required coverage record:** `replay_rule()` has no fail-open `history_complete=True` default—callers must pass an explicit `HistoryCoverage` built via `build_history_coverage()`, distinguishing known-empty windows from missing gaps and requiring traffic on all 7 days with 0 missing windows. A rule is recommended only when coverage is proven, coverage ≥80%, historical impact ≤0.01%, zero current benign matches, and zero verified-bot matches. Failed rules return explicit `reasons` codes while leaving the incident intact.
 
 ## Verify
 
