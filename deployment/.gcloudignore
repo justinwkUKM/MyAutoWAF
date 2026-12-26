@@ -1,0 +1,8 @@
+*
+!Dockerfile
+!.dockerignore
+!requirements.txt
+!demo_site.py
+!history.py
+!waf_proxy.py
+!shop.html

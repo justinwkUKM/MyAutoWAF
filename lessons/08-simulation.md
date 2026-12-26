@@ -135,4 +135,4 @@ Create `practice/lesson-08/simulation.md` containing:
 
 ---
 
-Previous · [7. Check an AI explanation](07-explanations.md)  |  [Course overview](../README.md)
+Previous · [7. Check an AI explanation](07-explanations.md)  |  [Course overview](../README.md)  |  Next · [9A. Local deployment](09-deployment.md)

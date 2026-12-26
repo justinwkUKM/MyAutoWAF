@@ -42,9 +42,9 @@ Each lesson follows one clear, linear flow so you can move straight through with
 
 **Keep your work.** Save each lesson’s mini-project inside `practice/lesson-0N/` (gitignored by default). Use fictional data and leave secrets out of your notes.
 
-## How the eight stages connect
+## How the eight core stages connect
 
-MyAutoWAF starts in **alert-only mode** and never modifies live traffic. Before recommending any rule to a reviewer, it replays the rule against seven days of saved traffic to protect ordinary users:
+The eight core stages use **alert-only observation and offline replay**. Before recommending a rule to a reviewer, replay it against seven days of saved traffic to check how it would affect ordinary users. The optional deployment lab uses a separate demo shop for live requests.
 
 ![Broad Rule vs. Narrow Rule with 7-Day Replay comic](assets/comic-rule-replay.jpg)
 
@@ -70,7 +70,7 @@ flowchart LR
     end
 ```
 
-## Follow the eight stages
+## Follow the eight stages and three optional deployment lessons
 
 | Stage | Level | What you’ll do |
 | --- | --- | --- |
@@ -83,8 +83,17 @@ flowchart LR
 | [6. Measure whether ranking helps](lessons/06-ranking.md) | Advanced | Compare two rankings under the same review budget. |
 | [7. Check an AI explanation](lessons/07-explanations.md) | Advanced | Reject explanations that invent evidence. |
 | [8. Simulate a temporary rule](lessons/08-simulation.md) | Advanced · optional | Test expiry, rollback and the stop switch offline. |
+| [9A. Local deployment](lessons/09-deployment.md) | Moderate | Understand the reverse proxy using Docker Compose. |
+| [9B. Independent cloud deployment](lessons/09b-independent-cloud.md) | Advanced | Deploy the website first, then MyAutoWAF as a separate Cloud Run service with Cloud SQL for PostgreSQL. |
+| [9C. Website onboarding](lessons/09c-website-onboarding.md) | Advanced | Connect an existing shop through DNS and HTTPS, restrict direct access and rehearse rollback. |
 
 **First session** — New to WAFs? Start with the ten-minute [Lesson 0 primer](lessons/00-stateless-waf.md). Otherwise start with [lesson 1](lessons/01-events.md), stop after finding event 1 if you want a short session, and continue with the design exercises and the import receipt when you’re ready.
+
+## See MyAutoWAF in action
+
+Start with [9A](lessons/09-deployment.md) to see a harmless marker and a burst of stock checks produce different decisions. Docker runs everything locally. You can finish this lesson without a cloud account.
+
+In [9B](lessons/09b-independent-cloud.md), the website is already running when you add the WAF. Change a WAF rule and prove the website revision stayed the same. In [9C](lessons/09c-website-onboarding.md), give that website a test domain and verify that visitors cannot skip the WAF. Both cloud lessons use your own Google sign-in and a billing-enabled sandbox. Only 9C requires a domain you control.
 
 ## How the project grows
 

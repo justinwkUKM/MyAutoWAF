@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Corner Shop · MyAutoWAF</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5ed;color:#17372f;font:16px/1.5 system-ui,sans-serif}
+main,header{width:min(1060px,92%);margin:auto}
+header,.line{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:24px 0 18px;border-bottom:1px solid #c0cabe}
+strong,h1,h2,p{margin:0}
+strong,h1{font-family:Georgia,serif;letter-spacing:-.04em}
+strong{font-size:26px}
+h1{font-size:clamp(36px,5vw,56px);line-height:1.1;font-weight:normal;margin:32px 0 10px}
+h2{font-size:20px}
+p{color:#51645d}
+small,#mode,th{font:bold 12px/1.5 ui-monospace,monospace;letter-spacing:.07em;text-transform:uppercase}
+#mode{background:#dceada;border-radius:8px;padding:7px 12px}
+section{display:grid;grid-template-columns:1fr 1.06fr;gap:24px;margin:26px 0}
+article{border:1px solid #d4d8cc;border-radius:20px;background:#fffefa;padding:24px;min-width:0}
+.product{background:#f7e3bd;border-radius:12px;display:flex;align-items:center;padding:12px;gap:12px}
+svg{width:40%;max-height:130px}
+button{font:600 15px system-ui;color:inherit;border:1px solid #a3b8aa;background:transparent;border-radius:10px;padding:12px;cursor:pointer}
+button:hover{background:#e6f0e6}
+button:disabled{opacity:.6;cursor:progress}
+.actions{display:grid;gap:10px;grid-template-columns:1fr 1fr;margin:18px 0 12px}
+.actions button:last-child{grid-column:1/-1;background:#155745;color:white;border-color:transparent}
+.actions button:last-child:hover{background:#0e4235}
+#status{background:#eef2e9;border-radius:10px;padding:14px;margin:16px 0;color:#163c32;font-size:15px;min-height:74px}
+#log{max-height:268px;overflow:auto}
+table{width:100%;border-collapse:collapse;text-align:left;font:14px ui-monospace,monospace}
+td,th{padding:10px 4px;border-bottom:1px solid #e4e7df}
+th{position:sticky;top:0;background:#fffefa;color:#65756e}
+td:last-child{font-weight:bold}
+.warn{color:#994018}
+.note{font-size:14px}
+footer{padding:0 0 28px;color:#51645d}
+@media(max-width:740px){section{grid-template-columns:1fr;gap:14px}article{padding:16px}header{padding:14px 0}table{font-size:12px}h1{margin-top:20px}}
+</style>
+<header><strong>Corner Shop</strong><span id="mode">Connecting to MyAutoWAF</span></header>
+<main>
+<h1>Who gets through the door?</h1>
+<p>Try one request, then a burst. The shop and the firewall each tell part of the story.</p>
+<section>
+<article>
+<div class="product">
+<svg viewBox="0 0 200 150" role="img" aria-label="An illustrated green mug with a leaf motif">
+<ellipse cx="99" cy="130" rx="83" ry="9" fill="#dfbc85"/>
+<path d="M132 51 Q190 37 175 79 Q168 100 137 101" stroke="#22624f" stroke-width="14" fill="none"/>
+<path d="M31 30 L38 107 Q42 133 89 133 Q133 133 138 107 L145 30Z" fill="#21725a"/>
+<path d="M39 50 L44 104 Q46 116 56 118" stroke="#44947a" stroke-width="5" fill="none"/>
+<ellipse cx="88" cy="30" rx="57" ry="16" fill="#fef3d9"/>
+<ellipse cx="88" cy="30" rx="50" ry="11" fill="#14483b"/>
+<path d="M74 100 Q62 68 110 60 Q111 98 81 101 L98 74 Z" fill="#ffe6a6"/>
+</svg>
+<div><small>Shop.test · No. 42</small><h2>Oak mug</h2><p>Stoneware · 320 ml</p></div>
+</div>
+<div class="actions">
+<button data-run="product">View product</button><button data-run="marker">Send test marker</button>
+<button data-run="available">Available stock</button><button data-run="missing">Missing stock</button>
+<button data-run="burst">Run 16 missing stock checks →</button>
+</div>
+<p class="note">The marker tests the stateless rule. Only stock checks count toward the 10-second window. Start a burst after 10 quiet seconds.</p>
+</article>
+<article>
+<div class="line"><h2>Request log</h2><small>Newest first</small></div>
+<p id="status" role="status">Waiting for a response from the shop.</p>
+<div id="log"><table><thead><tr><th>#</th><th>Request</th><th>HTTP</th><th>Decision</th></tr></thead><tbody></tbody></table></div>
+</article>
+</section>
+<footer class="note">Local lab · A 404 comes from the shop. A 403 comes from MyAutoWAF. The temporary rule lasts 20 seconds.</footer>
+</main>
+<script>
+const routes = {product:'/products/42', marker:'/products/42?waf_test=flag',
+                available:'/demo/available', missing:'/demo/missing'};
+const buttons = document.querySelectorAll('button');
+const statusBox = document.querySelector('#status');
+const rows = document.querySelector('tbody');
+let number = 0;
+async function send(key) {
+  const response = await fetch(routes[key], {cache:'no-store'});
+  const read = name => response.headers.get('X-WAF-' + name);
+  const decision = read('Decision') || 'direct';
+  const blocked = response.status === 403;
+  document.querySelector('#mode').textContent = read('Mode')
+    ? 'MyAutoWAF · ' + read('Mode') + ' · ' + read('Layers') : 'Direct connection · no WAF';
+  const row = rows.insertRow(0);
+  for (const value of [++number, key, response.status, decision]) row.insertCell().textContent = value;
+  if (blocked || decision === 'review') row.className = 'warn';
+  if (rows.rows.length > 60) rows.deleteRow(-1);
+  document.querySelector('#log').scrollTop = 0;
+  const messages = {
+    pass: 'The shop answered this request.',
+    stateless: blocked ? 'The marker was blocked before it reached the shop.' : 'The marker matched. Alert mode let it through.',
+    stateful: 'The temporary rule blocked this check. Try View product while it is active.',
+    review: read('Mode') === 'alert' ? 'Threshold reached. Alert mode keeps forwarding.' : 'Threshold reached. The next missing stock check will be blocked.',
+    stopped: 'The stop switch is on. Both checks are suspended.',
+    degraded: 'History unavailable. The proxy is forwarding without protection.',
+    'origin-error': 'Cannot reach the shop. Check the origin configuration.',
+    direct: 'Use the proxy address to see firewall decisions.'
+  };
+  statusBox.textContent = messages[decision] + (read('Total')
+    ? ' Window: ' + read('Total') + ' requests, ' + read('Errors') + ' errors.' : '');
+}
+async function run(action) {
+  for (const button of buttons) button.disabled = true;
+  try {
+    if (action === 'burst') {
+      for (let i = 0; i < 16; i++) await send('missing');
+    } else await send(action);
+  } catch {
+    statusBox.textContent = 'Could not reach the proxy. Check Docker Compose and try again.';
+  } finally {
+    for (const button of buttons) button.disabled = false;
+  }
+}
+for (const button of buttons) button.onclick = () => run(button.dataset.run);
+run('product');
+</script>
+</html>

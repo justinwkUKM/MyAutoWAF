@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 395" width="1000" height="395" role="img" aria-labelledby="title desc">
+  <title id="title">One hostname, one protected route</title>
+  <desc id="desc">Visitors use the domain and sign in before the WAF contacts the shop. A direct anonymous visit is denied.</desc>
+  <style>
+    text{font:600 21px system-ui,sans-serif;fill:#1e2e44}
+    .tag{font:700 16px monospace;letter-spacing:1px;fill:white}
+    .card,.sub{text-anchor:middle}
+    .card{font-size:22px;font-weight:750}
+    .sub{font:500 17px system-ui,sans-serif}
+    .flow{animation:flow 1.3s linear infinite}
+    .first{animation:first 7s infinite}
+    .second{opacity:0;animation:second 7s infinite}
+    @keyframes flow{to{stroke-dashoffset:-28}}
+    @keyframes first{0%,44%,100%{opacity:1}48%,95%{opacity:0}}
+    @keyframes second{0%,48%,100%{opacity:0}52%,93%{opacity:1}}
+    @media(prefers-reduced-motion:reduce){.flow,.first,.second{animation:none}}
+  </style>
+  <rect width="1000" height="395" rx="18" fill="#f9f5ed"/>
+  <rect x="36" y="30" width="131" height="36" rx="7" fill="#1e2e44"/>
+  <text x="52" y="54" class="tag">LESSON 9C</text>
+  <text x="185" y="56" style="font-size:26px;font-weight:800">One hostname, one protected route</text>
+  <path d="M36 88 H964 M36 332 H964" stroke="#cec8bb"/>
+  <path class="flow" d="M224 177 h45" stroke="#18766b" stroke-width="5" stroke-dasharray="8 6"/>
+  <path d="M264 168 l13 9 -13 9Z" fill="#18766b"/>
+  <path class="flow" d="M473 177 h45" stroke="#18766b" stroke-width="5" stroke-dasharray="8 6"/>
+  <path d="M513 168 l13 9 -13 9Z" fill="#18766b"/>
+  <path class="flow" d="M722 177 h45" stroke="#18766b" stroke-width="5" stroke-dasharray="8 6"/>
+  <path d="M762 168 l13 9 -13 9Z" fill="#18766b"/>
+  <g transform="translate(36 123)">
+    <rect width="181" height="108" rx="12" fill="#fffdf8" stroke="#1e2e44" stroke-width="2"/>
+    <text x="90.5" y="43" class="card">Test domain</text>
+    <text x="90.5" y="77" class="sub">DNS lookup</text>
+    
+  </g>
+  <g transform="translate(285 123)">
+    <rect width="181" height="108" rx="12" fill="#fffdf8" stroke="#1e2e44" stroke-width="2"/>
+    <text x="90.5" y="43" class="card">HTTPS + IAP</text>
+    <text x="90.5" y="77" class="sub">Check sign-in</text>
+    
+  </g>
+  <g transform="translate(534 123)">
+    <rect width="181" height="108" rx="12" fill="#fffdf8" stroke="#1e2e44" stroke-width="2"/>
+    <text x="90.5" y="43" class="card">MyAutoWAF</text>
+    <text x="90.5" y="77" class="sub">Check rules</text>
+    
+  </g>
+  <g transform="translate(783 123)">
+    <rect width="181" height="108" rx="12" fill="#d6ede6" stroke="#1e2e44" stroke-width="2"/>
+    <text x="90.5" y="43" class="card">Corner shop</text>
+    <text x="90.5" y="77" class="sub">Verify WAF ID</text>
+    
+  </g>
+  <rect x="36" y="257" width="928" height="55" rx="9" fill="#f6e1d6"/>
+  <text x="56" y="292" style="fill:#a13820">Direct anonymous visit to the shop  →  403 · access denied</text>
+  <text x="36" y="367" style="font-size:18px">DNS shows the way. The shop checks who is calling.</text>
+</svg>

@@ -2,6 +2,10 @@
 .env
 .env.*
 !.env.example
+# Deployment uses interactive Google sign-in. Keep local key files out of Git.
+deployment/*.json
+deployment/*.pem
+deployment/*.key
 
 # Python environment and caches
 .venv/
