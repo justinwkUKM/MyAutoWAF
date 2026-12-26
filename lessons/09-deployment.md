@@ -121,6 +121,16 @@ docker compose exec waf python history.py reset
 
 **Troubleshooting** — `degraded` means PostgreSQL was unavailable. This lab forwards traffic in that case, so a `200` alone cannot prove protection. Check `docker compose ps` and `docker compose logs --tail=30 waf db`. A `502` indicates that the proxy couldn’t reach the origin. If you see no `X-WAF-Decision` header, check the browser address.
 
+**Shadow policy check (optional — used in Lesson 11)** — Test a candidate policy without changing enforcement, timers, or window counts by setting `WAF_SHADOW_RULE=missing_stock`:
+
+```bash
+WAF_MODE=enforce WAF_LAYERS=both WAF_SHADOW_RULE=missing_stock docker compose up -d --wait
+docker compose exec waf python history.py reset
+curl -i http://127.0.0.1:18080/demo/missing
+```
+
+Expect `HTTP 404`, `X-WAF-Decision: pass`, `X-WAF-Total: 1`, and a separate `X-WAF-Shadow: would-block:missing_stock` header. Origin responses, active timers, and enforcement counts stay identical with shadow mode on or off. Clear it with `WAF_SHADOW_RULE= docker compose up -d --wait`.
+
 ## Step 5 · Connect another demo website
 
 The included [shop page](../deployment/shop.html) uses relative URLs such as `/products/42`. The browser never needs the origin address. For another trusted Dockerized demo (for example, the standalone [Forma storefront](../storefront/README.md) included in `storefront/`), keep the WAF as the only entry point.

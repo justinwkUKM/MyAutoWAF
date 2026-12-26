@@ -11,10 +11,13 @@ import history
 
 MODE = os.environ.get("WAF_MODE", "alert")
 LAYERS = os.environ.get("WAF_LAYERS", "both")
+SHADOW_RULE = os.environ.get("WAF_SHADOW_RULE", "").strip()
 ORIGIN = httpx.URL(os.environ["ORIGIN_URL"])
 CLOUD_ORIGIN = ORIGIN.scheme == "https"
 if MODE not in ("alert", "enforce") or LAYERS not in ("stateless", "both"):
     raise ValueError("Choose alert/enforce and stateless/both")
+if SHADOW_RULE not in ("", "missing_stock", "shadow_marker"):
+    raise ValueError("Choose empty, missing_stock, or shadow_marker for WAF_SHADOW_RULE")
 if (not ORIGIN.host or ORIGIN.raw_path != b"/" or ORIGIN.userinfo or ORIGIN.fragment
         or ORIGIN.scheme not in ("http", "https")):
     raise ValueError("Use a bare HTTP or HTTPS origin without credentials")
@@ -78,10 +81,23 @@ async def forward(request):
             return response
 
 
-def report(response, decision, counts=None):
+def evaluate_shadow(request: Request, path: str) -> str | None:
+    """Evaluate an optional shadow policy without touching enforcement, timers, or counts."""
+    if not SHADOW_RULE:
+        return None
+    if SHADOW_RULE == "missing_stock" and request.method == "GET" and path == "demo/missing":
+        return "would-block:missing_stock"
+    if SHADOW_RULE == "shadow_marker" and "shadow" in request.query_params.getlist("waf_test"):
+        return "would-block:shadow_marker"
+    return "pass"
+
+
+def report(response, decision, counts=None, shadow=None):
     response.headers["X-WAF-Mode"] = MODE
     response.headers["X-WAF-Layers"] = LAYERS
     response.headers["X-WAF-Decision"] = decision
+    if shadow is not None:
+        response.headers["X-WAF-Shadow"] = shadow
     if counts:
         response.headers["X-WAF-Total"] = str(counts[0])
         response.headers["X-WAF-Errors"] = str(counts[1])
@@ -93,6 +109,7 @@ def report(response, decision, counts=None):
 async def proxy(request: Request, path: str):
     # This harmless marker lets us demonstrate a signature on the first request.
     signature = "flag" in request.query_params.getlist("waf_test")
+    shadow = evaluate_shadow(request, path)
     stock = LAYERS == "both" and request.method == "GET" and path in (
         "demo/available", "demo/missing"
     )
@@ -106,7 +123,7 @@ async def proxy(request: Request, path: str):
         elif stock and path == "demo/missing" and active and MODE == "enforce":
             decision = "stateful"
         if MODE == "enforce" and decision in ("stateless", "stateful"):
-            return report(JSONResponse({"blocked_by": decision}, 403), decision)
+            return report(JSONResponse({"blocked_by": decision}, 403), decision, shadow=shadow)
     except psycopg.Error:
         # A lost stop-switch connection must never leave a stale block in effect.
         decision = "degraded"
@@ -114,7 +131,7 @@ async def proxy(request: Request, path: str):
     try:
         response = await forward(request)
     except (httpx.HTTPError, httpx.InvalidURL):
-        return report(JSONResponse({"error": "origin unavailable"}, 502), "origin-error")
+        return report(JSONResponse({"error": "origin unavailable"}, 502), "origin-error", shadow=shadow)
 
     if stock and decision == "pass":
         try:
@@ -123,4 +140,4 @@ async def proxy(request: Request, path: str):
             )
         except psycopg.Error:
             decision = "degraded"
-    return report(response, decision, counts)
+    return report(response, decision, counts, shadow=shadow)

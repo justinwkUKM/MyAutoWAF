@@ -79,11 +79,13 @@ def generate_dataset(days: int = 8, seed: int = 42, out_dir: Path | str = "gener
 
     events_file = out_path / "events.jsonl"
     labels_file = out_path / "labels.jsonl"
+    deployments_file = out_path / "deployments.jsonl"
     manifest_file = out_path / "manifest.json"
 
     next_id = {"shop.test": 1, "docs.test": 1}
     label_counts: Counter[str] = Counter()
     zone_counts: Counter[str] = Counter()
+    deployment_records: list[dict] = []
 
     def write_event(
         ef,
@@ -178,6 +180,28 @@ def generate_dataset(days: int = 8, seed: int = 42, out_dir: Path | str = "gener
                 continue
 
             tag = f"d{day_idx + 1}"
+
+            # Trusted deployment & maintenance records (stored separately from labels.jsonl)
+            if win_in_day == 29:  # 04:50-05:00 window -> release at 04:58 UTC before 05:00 broken_deploy
+                deployment_records.append({
+                    "record_id": f"rel-shop-{tag}",
+                    "zone": "shop.test",
+                    "ts": (win_start + timedelta(minutes=8)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "event_type": "deployment",
+                    "route": "/products/{id}",
+                    "source": "ci-deploy-log",
+                    "summary": "Catalog product template rollout",
+                })
+            if win_in_day == 47:  # 07:50-08:00 window -> scheduled crawl notice at 07:55 UTC
+                deployment_records.append({
+                    "record_id": f"maint-docs-{tag}",
+                    "zone": "docs.test",
+                    "ts": (win_start + timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "event_type": "maintenance",
+                    "route": "/docs/{slug}",
+                    "source": "ops-schedule",
+                    "summary": "Scheduled search-index crawl window",
+                })
 
             # 02:00–02:20 UTC: Benign promotion on shop.test (windows 12, 13)
             if win_in_day in (12, 13):
@@ -313,11 +337,16 @@ def generate_dataset(days: int = 8, seed: int = 42, out_dir: Path | str = "gener
                         label="mix_shift",
                     )
 
+    with deployments_file.open("w", encoding="utf-8") as df:
+        for rec in deployment_records:
+            df.write(json.dumps(rec, separators=(",", ":")) + "\n")
+
     manifest = {
         "seed": seed,
         "days": days,
         "start_ts": START_TS.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "total_events": sum(zone_counts.values()),
+        "deployment_records": len(deployment_records),
         "zones": dict(sorted(zone_counts.items())),
         "labels": dict(sorted(label_counts.items())),
     }

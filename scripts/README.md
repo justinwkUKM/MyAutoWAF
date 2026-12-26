@@ -16,6 +16,7 @@ For multi-week ML ranking splits in [Stage 6](../lessons/06-ranking.md), pass `-
 | --- | --- |
 | `events.jsonl` | Allowlisted telemetry (`zone`, `event_id`, `ts`, `method`, `route`, `status`, `duration_ms`, `client_id`, `asn`, `ja4`, `browser_family`, `verified_bot`). No bodies, cookies, raw queries, or auth headers. |
 | `labels.jsonl` | Separate grading key (`zone`, `event_id`, `incident_id`, `label`). Keep this out of detection features. |
+| `deployments.jsonl` | Trusted deployment and maintenance records (`record_id`, `zone`, `ts`, `event_type`, `route`, `source`, `summary`), stored separately from `labels.jsonl` for Lesson 11+. |
 | `manifest.json` | Run metadata and row counts by zone and scenario label. |
 
 ## Included scenarios

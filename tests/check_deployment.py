@@ -18,13 +18,13 @@ def compose(*args):
     ).strip()
 
 
-def launch(mode, layers):
-    ENV.update(WAF_MODE=mode, WAF_LAYERS=layers)
+def launch(mode, layers, shadow=""):
+    ENV.update(WAF_MODE=mode, WAF_LAYERS=layers, WAF_SHADOW_RULE=shadow)
     compose("up", "-d", "--wait", "--build")
-    print(f"Checking {mode} / {layers}", flush=True)
+    print(f"Checking {mode} / {layers} / shadow={shadow or 'off'}", flush=True)
 
 
-def check(path, status, decision, total=None):
+def check(path, status, decision, total=None, shadow=None):
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=8)
     conn.request("GET", path)
     response = conn.getresponse()
@@ -32,6 +32,8 @@ def check(path, status, decision, total=None):
     conn.close()
     assert response.status == status, (path, response.status, body[:200])
     assert response.getheader("X-WAF-Decision") == decision, (path, response.headers)
+    if shadow is not None:
+        assert response.getheader("X-WAF-Shadow") == shadow, (path, response.headers)
     if total is not None:
         assert response.getheader("X-WAF-Total") == str(total)
     if status == 403:
@@ -93,8 +95,17 @@ if __name__ == "__main__":
         compose("exec", "-T", "waf", "python", "history.py", "reset")
         check(marker, 403, "stateless")
         check(missing, 404, "pass", 1)
+
+        # Shadow-mode isolation: shadow rule reports X-WAF-Shadow without changing
+        # origin responses, enforcement decisions, window counts, or timers.
+        launch("enforce", "both", shadow="missing_stock")
+        compose("exec", "-T", "waf", "python", "history.py", "reset")
+        port = int(compose("port", "waf", "8080").rsplit(":", 1)[1])
+        check(product, 200, "pass", shadow="pass")
+        check(missing, 404, "pass", total=1, shadow="would-block:missing_stock")
         compose("stop", "db")
-        check(product, 200, "degraded")
+        check(product, 200, "degraded", shadow="pass")
+        check(missing, 404, "degraded", shadow="would-block:missing_stock")
         print("Deployment checks passed.")
     finally:
         compose("down", "--volumes", "--rmi", "local")

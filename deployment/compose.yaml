@@ -31,6 +31,7 @@ services:
       ORIGIN_URL: ${ORIGIN_URL:-http://origin:8001}
       WAF_MODE: ${WAF_MODE:-alert}
       WAF_LAYERS: ${WAF_LAYERS:-both}
+      WAF_SHADOW_RULE: ${WAF_SHADOW_RULE:-}
       PGHOST: db
       PGDATABASE: demo
       PGUSER: lab

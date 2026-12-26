@@ -143,6 +143,8 @@ set_waf_mode alert
 
 **Mini-project** — Save `practice/lesson-09b/independent-release.md`. Draw both request paths. Record the anonymous status, the marker result in each mode and whether the shop revision changed. Keep account names, tokens and project IDs out of the report.
 
+*(Optional shadow policy check)* You can test `WAF_SHADOW_RULE=missing_stock` on the WAF service (`gcloud run services update "$EDGE" --update-env-vars="WAF_SHADOW_RULE=missing_stock"`) and verify `X-WAF-Shadow` appears separately without changing `X-WAF-Decision`, origin responses, or the shop revision. Roll back with `--update-env-vars="WAF_SHADOW_RULE="`.
+
 ## Step 6 · Continue or clean up
 
 For [9C](09c-website-onboarding.md), keep both services running in this sandbox and keep your Bash terminal open. Otherwise, verify the selected project and delete only this lab’s services and shop identity.
