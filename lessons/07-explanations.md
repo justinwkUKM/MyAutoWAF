@@ -55,38 +55,60 @@ Notice that even two `abstain` votes match each other, yet still escalate becaus
 
 ---
 
-## Step 3 · Run a strict schema & type check in Python
+## Step 3 · Run a strict schema & citation check in Python
 
-A loose `==` check in Python treats `100.0 == 100` as `True` and can let malformed replies slip through. Run this strict validator that checks **exact keys, exact integer types (`type(v) is int`), bounds (`errors <= requests`), and exact equality** — and always renders counts from the authoritative `evidence` dict:
+A loose `==` check in Python treats `100.0 == 100` as `True`, and skipping citation checks allows an explanation to claim numbers without pointing to a real record. Run this strict validator that requires **exact keys, exact integer types (`type(v) is int`), bounds (`errors <= requests`), and a nonempty set of citations matching the exact `(zone, incident_id, evidence_version)` and claimed counts**:
 
 ```bash
 python3 - <<'PY'
 evidence = {"requests": 120, "errors": 100}
+records = {
+    "ev-shop-01": {
+        "zone": "shop.test", "incident_id": "shop-01",
+        "evidence_version": "v1", "claims": {"requests": 120, "errors": 100},
+    },
+    "ev-docs-01": {
+        "zone": "docs.test", "incident_id": "docs-01",
+        "evidence_version": "v1", "claims": {"requests": 120, "errors": 0},
+    },
+}
 
-def is_valid(answer):
-    return (
+def is_valid(answer, citations):
+    if not (
         isinstance(answer, dict)
         and answer.keys() == evidence.keys()
         and all(type(v) is int and v >= 0 for v in answer.values())
         and answer["errors"] <= answer["requests"]
         and answer == evidence
-    )
+    ):
+        return False
+    if not citations:
+        return False
+    for cid in citations:
+        rec = records.get(cid)
+        if not rec or rec["zone"] != "shop.test" or rec["incident_id"] != "shop-01" or rec["evidence_version"] != "v1":
+            return False
+        if rec["claims"] != answer:
+            return False
+    return True
 
 samples = [
-    ("valid", {"requests": 120, "errors": 100}),
-    ("wrong_count", {"requests": 120, "errors": 120}),
-    ("extra_action", {"requests": 120, "errors": 100, "action": "block"}),
-    ("float_type", {"requests": 120, "errors": 100.0}),
-    ("timeout_none", None),
+    ("valid_citation", {"requests": 120, "errors": 100}, {"ev-shop-01"}),
+    ("missing_cite",   {"requests": 120, "errors": 100}, None),
+    ("empty_cite",     {"requests": 120, "errors": 100}, set()),
+    ("unrelated_cite", {"requests": 120, "errors": 100}, {"ev-docs-01"}),
+    ("wrong_count",    {"requests": 120, "errors": 120}, {"ev-shop-01"}),
+    ("extra_action",   {"requests": 120, "errors": 100, "action": "block"}, {"ev-shop-01"}),
+    ("float_type",     {"requests": 120, "errors": 100.0}, {"ev-shop-01"}),
 ]
 
-for label, ans in samples:
-    source = "verified" if is_valid(ans) else "fallback"
-    print(f"{label:14s} -> {source:8s} | {evidence['errors']} errors in {evidence['requests']} requests")
+for label, ans, cites in samples:
+    source = "verified" if is_valid(ans, cites) else "fallback"
+    print(f"{label:15s} -> {source:8s} | {evidence['errors']} errors in {evidence['requests']} requests")
 PY
 ```
 
-**Expected output:** Only `valid` prints `verified`. Every other case (`wrong_count`, `extra_action`, `float_type`, `timeout_none`) prints `fallback` — and every single row displays the exact verified counts from `evidence`.
+**Expected output:** Only `valid_citation` prints `verified`. Missing, empty, and unrelated citations—along with wrong counts, extra fields, and float types—all print `fallback` and render directly from stored `evidence`.
 
 ---
 
