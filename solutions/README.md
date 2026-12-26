@@ -14,6 +14,9 @@ This branch contains reference implementations, walkthrough notes, and an automa
 | 6. Ranking & splits | [06-ranking.md](docs/06-ranking.md) | [`myautowaf/ranking.py`](../myautowaf/ranking.py) | — |
 | 7. AI explanations | [07-explanations.md](docs/07-explanations.md) | [`myautowaf/explanations.py`](../myautowaf/explanations.py) | — |
 | 8. Offline simulation | [08-simulation.md](docs/08-simulation.md) | [`myautowaf/simulator.py`](../myautowaf/simulator.py), [`myautowaf/policy.py`](../myautowaf/policy.py) | — |
+| 10. Incident links | — | [`myautowaf/links.py`](../myautowaf/links.py) | — |
+| 11. Tiered investigation | — | [`myautowaf/investigation.py`](../myautowaf/investigation.py) | — |
+| 12–13. Benchmark & capstone | — | [`myautowaf/benchmark.py`](../myautowaf/benchmark.py) | — |
 
 ## Run the full test suite
 

@@ -440,3 +440,84 @@ def test_end_to_end_generated_credential_stuffing_replay(tmp_path: Path) -> None
     assert res.suspicious_hits == len(stuffing_susp)
     assert res.prior_hits == 0
     assert res.benign_now_hits == 0
+
+
+# --- Phases 3–5: Cross-incident links, tiered investigation, benchmark & capstone ---
+
+
+def test_phase3_lesson10_incident_links_restart_zone_and_expiry() -> None:
+    from myautowaf.links import IncidentLinkStore, IncidentSummary
+
+    t0 = datetime(2026, 1, 8, 10, 40, tzinfo=timezone.utc)
+    inc1 = IncidentSummary("inc-1", "shop.test", "fp-a", frozenset({"/search", "/products/{id}"}), "4xx")
+    inc2 = IncidentSummary("inc-2", "shop.test", "fp-b", frozenset({"/search", "/products/{id}"}), "4xx")
+
+    store = IncidentLinkStore()
+    lk = store.link_if_corroborated(inc1, inc2, now=t0, ttl_hours=6)
+    assert lk is not None and len(store.active_links(zone="shop.test", at_ts=t0 + timedelta(hours=1))) == 1
+
+    # Restart preserves valid link before expiry, expires cleanly after ttl_hours
+    restarted = IncidentLinkStore.restore(store.snapshot())
+    assert len(restarted.active_links(zone="shop.test", at_ts=t0 + timedelta(hours=2))) == 1
+    assert len(restarted.active_links(zone="shop.test", at_ts=t0 + timedelta(hours=7))) == 0
+
+    # Different zone and shared-fingerprint-only produce no link
+    other_zone = IncidentSummary("inc-3", "docs.test", "fp-a", frozenset({"/search", "/products/{id}"}), "4xx")
+    fp_only = IncidentSummary("inc-4", "shop.test", "fp-a", frozenset({"/unmatched"}), "4xx")
+    assert restarted.link_if_corroborated(inc1, other_zone, now=t0) is None
+    assert restarted.link_if_corroborated(inc1, fp_only, now=t0) is None
+
+
+def test_phase4_lesson11_tiered_investigation_with_deployment_context(tmp_path: Path) -> None:
+    from myautowaf.investigation import DeploymentRecord, investigate_window
+
+    generate_dataset(days=8, seed=42, out_dir=tmp_path)
+    events = [json.loads(l) for l in (tmp_path / "events.jsonl").read_text().splitlines()]
+    deps = [DeploymentRecord(**json.loads(l)) for l in (tmp_path / "deployments.jsonl").read_text().splitlines()]
+
+    win = [e for e in events if e["zone"] == "shop.test" and "2026-01-08T05:00:00Z" <= e["ts"] < "2026-01-08T05:10:00Z"]
+    errors = sum(1 for e in win if e["status"] >= 400)
+    assert (len(win), errors) == (69, 55)
+
+    broad = CandidateRule("products-route", "shop.test", {"route": "/products/{id}"})
+    hist = [e for e in events if e["zone"] == "shop.test" and e["ts"] < "2026-01-08T00:00:00Z"]
+    replay_res = replay_rule(
+        broad,
+        suspicious_events=[e for e in win if e["status"] >= 400],
+        benign_now_events=[e for e in win if e["status"] < 400],
+        historical_events=hist,
+        coverage=_seven_day_coverage("shop.test"),
+    )
+    assert replay_res.recommended is False
+
+    rep_without = investigate_window(
+        zone="shop.test", window_requests=69, window_errors=55,
+        decision_ts="2026-01-08T05:10:00Z", replay=replay_res, deployments=(),
+    )
+    rep_with = investigate_window(
+        zone="shop.test", window_requests=69, window_errors=55,
+        decision_ts="2026-01-08T05:10:00Z", replay=replay_res, deployments=deps,
+    )
+    assert rep_without.anomaly_visible is True and rep_with.anomaly_visible is True
+    assert rep_without.rule_recommended is False and rep_with.rule_recommended is False
+    assert rep_without.plausible_causes == ()
+    assert any("rel-shop-d8" in c for c in rep_with.plausible_causes)
+
+
+def test_phase5_lesson12_benchmark_percentiles_and_simplicity_rule() -> None:
+    from myautowaf.benchmark import BenchmarkRow, percentile_ms, select_best_config
+
+    samples = [1.8, 2.0, 2.1, 2.2, 2.4, 2.5, 2.7, 3.0, 3.4, 4.1]
+    assert percentile_ms(samples, 50) == 2.4
+    assert percentile_ms(samples, 95) == 4.1
+    assert percentile_ms(samples, 99) == 4.1
+
+    rows = [
+        BenchmarkRow("stateless", 1, 0.0, 0.0, 0.0, 0, 1.4, 2.4, 2.4, None, 0, 0, 0),
+        BenchmarkRow("stateful", 2, 0.5, 0.5, 1.0, 0, 2.4, 4.1, 4.1, 120.0, 0, 0, 0),
+        BenchmarkRow("stateful+ranking", 3, 0.75, 1.0, 0.0, 0, 2.4, 4.1, 4.1, 180.0, 0, 0, 0),
+        BenchmarkRow("ranking+ai_review", 4, 0.75, 1.0, 0.0, 0, 2.4, 4.1, 4.1, 2400.0, 6, 1, 0),
+    ]
+    winner = select_best_config(rows)
+    # Simpler stateful+ranking beats ranking+ai_review when recall & FP tie
+    assert winner.name == "stateful+ranking"
