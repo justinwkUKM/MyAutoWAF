@@ -1,5 +1,9 @@
 # MyAutoWAF · Learn to build a stateful web application firewall
 
+[![CI](https://github.com/justinwkUKM/MyAutoWAF/actions/workflows/ci.yml/badge.svg)](https://github.com/justinwkUKM/MyAutoWAF/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB.svg)](https://www.python.org/)
+
 Two websites each receive **120 requests in ten minutes**. One needs a closer look. Every decision in this course comes back to two questions: **How unusual is this traffic?** and **What would happen to ordinary visitors if we applied this rule?**
 
 In this learning project you’ll start with a small comparison and work up to a system that reviews traffic over time. A web application firewall (WAF) examines requests to a web application. *Stateful* means it remembers earlier activity. MyAutoWAF starts in alert-only mode. You’ll work with made-up traffic on your own computer, creating the lab and application files step by step as you go.
@@ -70,7 +74,9 @@ flowchart LR
     end
 ```
 
-## Follow the eight stages and three optional deployment lessons
+## Follow the course
+
+### Core track (0–8 · local, alert-only or simulated)
 
 | Stage | Level | What you’ll do |
 | --- | --- | --- |
@@ -83,11 +89,16 @@ flowchart LR
 | [6. Measure whether ranking helps](lessons/06-ranking.md) | Advanced | Compare two rankings under the same review budget. |
 | [7. Check an AI explanation](lessons/07-explanations.md) | Advanced | Reject explanations that invent evidence. |
 | [8. Simulate a temporary rule](lessons/08-simulation.md) | Advanced · optional | Test expiry, rollback and the stop switch offline. |
+
+### Optional deployment labs (9A–9C · live demo shop)
+
+| Stage | Level | What you’ll do |
+| --- | --- | --- |
 | [9A. Local deployment](lessons/09-deployment.md) | Moderate | Understand the reverse proxy using Docker Compose. |
 | [9B. Independent cloud deployment](lessons/09b-independent-cloud.md) | Advanced | Deploy the website first, then MyAutoWAF as a separate Cloud Run service with Cloud SQL for PostgreSQL. |
 | [9C. Website onboarding](lessons/09c-website-onboarding.md) | Advanced | Connect an existing shop through DNS and HTTPS, restrict direct access and rehearse rollback. |
 
-### Optional advanced local track (no cloud account required)
+### Optional advanced local track (10–13 · no cloud account required)
 
 Start after Lesson 8. Lessons 10–11 run on `main`. For Lessons 12–13, use the [separate reference checkout](lessons/12-benchmark.md) with Python 3.12+ and Git. The benchmark and capstone run locally without Docker or a model.
 
@@ -98,13 +109,24 @@ Start after Lesson 8. Lessons 10–11 run on `main`. For Lessons 12–13, use th
 | [12. Benchmark four WAF configurations](lessons/12-benchmark.md) | Advanced | Compare stateless, stateful, ranking and AI review on recall, latency (`p50`/`p95`/`p99`) and workload. |
 | [13. End-to-end case capstone](lessons/13-capstone.md) | Advanced | Assemble one auditable case file and verify offline + restart invariance. |
 
-**First session** — New to WAFs? Start with the ten-minute [Lesson 0 primer](lessons/00-stateless-waf.md). Otherwise start with [lesson 1](lessons/01-events.md), stop after finding event 1 if you want a short session, and continue with the design exercises and the import receipt when you’re ready.
+**First session** — New to WAFs? Start with the ten-minute [Lesson 0 primer](lessons/00-stateless-waf.md). Otherwise start with [lesson 1](lessons/01-events.md) — you can pause after Step 5 (querying your saved events) for a short session, then finish the Step 6 import receipt when you’re ready.
 
 ## See MyAutoWAF in action
 
 Start with [9A](lessons/09-deployment.md) to see a harmless marker and a burst of stock checks produce different decisions. Docker runs everything locally. You can finish this lesson without a cloud account.
 
 In [9B](lessons/09b-independent-cloud.md), the website is already running when you add the WAF. Change a WAF rule and prove the website revision stayed the same. In [9C](lessons/09c-website-onboarding.md), give that website a test domain and verify that visitors cannot skip the WAF. Both cloud lessons use your own Google sign-in and a billing-enabled sandbox. Only 9C requires a domain you control.
+
+## Repository map
+
+| Path / Branch | Purpose |
+| --- | --- |
+| [`lessons/`](lessons/00-stateless-waf.md) | All 16 step-by-step lessons (`0`, `1–8`, `9A–9C`, `10–13`). |
+| [`scripts/`](scripts/README.md) | Deterministic synthetic traffic, deployment record, and label generator (`generate_traffic.py`). |
+| [`deployment/`](deployment/google-cloud.md) | Local Docker Compose and Google Cloud Run reverse-proxy WAF lab stack (`9A–9C`). |
+| [`storefront/`](storefront/README.md) | Standalone PostgreSQL-backed demo storefront (*Forma*) to connect behind the WAF in `9A`. |
+| [`tests/`](tests/test_generator.py) | Generator regression tests and isolated Docker Compose deployment checks. |
+| [`solutions` branch](https://github.com/justinwkUKM/MyAutoWAF/tree/solutions) | Pure-Python reference implementations (`myautowaf/`), walkthroughs, and full acceptance suite. |
 
 ## How the project grows
 
