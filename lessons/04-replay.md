@@ -89,26 +89,39 @@ docker compose exec -T db psql -v ON_ERROR_STOP=1 -U lab -d myautowaf < replay.s
 
 ---
 
-## Step 3 · Check the `≤ 0.01%` cutoff without rounding mistakes
+## Step 3 · Check the `≤ 0.01%` cutoff and prove seven-day coverage
 
-Our lab safety gate allows at most **`0.01%` historical matches** (at most `1` match per `10,000` historical requests). Always check the exact integer inequality **`prior_hits × 10000 <= prior_total`** *before* rounding for display:
+Our lab safety gate requires **both** exact historical impact (`≤ 0.01%`, or `prior_hits × 10000 <= prior_total`) **and** a proven seven-day coverage record for the zone and replay interval. Never assume history is complete by default:
 
-Run this quick Python check to see why rounding can mislead a reviewer:
+- Distinguish a **known empty window** (collector was healthy, zero traffic arrived) from **missing data** (an outage or gap).
+- Require **all seven days** to contain traffic and **zero missing windows** before any rule can qualify.
+
+Run this quick Python check to see both rules in action:
 
 ```bash
 python3 - <<'PY'
+# 1. Exact integer 0.01% check before display rounding
 for hits, total in [(1, 20160), (2, 20160), (3, 20160), (1, 9999)]:
     pct = 100 * hits / total
     ok = total > 0 and hits * 10000 <= total
-    print(f"{hits}/{total:5d} -> display={pct:.2f}% (exact {pct:.4f}%) -> {'PASS' if ok else 'WITHHOLD'}")
+    print(f"impact {hits}/{total:5d} (display {pct:.2f}%) -> {'PASS' if ok else 'WITHHOLD'}")
+
+# 2. Coverage check: only 7 complete days with traffic and 0 missing windows qualify
+cases = [
+    ("7 complete days", dict(days_with_traffic=7, missing_windows=0, known=True)),
+    ("6 days only",     dict(days_with_traffic=6, missing_windows=0, known=True)),
+    ("missing gap",     dict(days_with_traffic=7, missing_windows=1, known=True)),
+    ("unknown coverage",dict(days_with_traffic=7, missing_windows=0, known=False)),
+]
+for label, c in cases:
+    ok = c["known"] and c["missing_windows"] == 0 and c["days_with_traffic"] >= 7
+    print(f"coverage {label:16s} -> {'QUALIFIES' if ok else 'WITHHOLD (keep alert open)'}")
 PY
 ```
 
 **Expected output:**
-- `1/20160` (`0.0050%`) → `PASS`
-- `2/20160` (`0.0099%`) → `PASS` (largest allowed count out of `20,160`)
-- `3/20160` (`0.0149%`) → `WITHHOLD`
-- `1/9999` (`0.010001%`) → `WITHHOLD` even though it rounds to `0.01%` at two decimal places!
+- Only `1/20160` and `2/20160` pass the `0.01%` gate (`1/9999` is withheld even though it rounds to `0.01%`).
+- Only **`7 complete days`** qualifies; 6 days, a missing gap, and unknown coverage all withhold the rule while keeping the incident open.
 
 ---
 

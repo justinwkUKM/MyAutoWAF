@@ -79,7 +79,7 @@ Walk through two final checks on paper:
    - `r1` remains retired at minute `14` (and never resurrects if the global stop switch is later reset).
    - Earlier simulated decisions from `10:00–10:11` stay visible in the audit log (never delete retired rules).
    - Replaying the same log twice creates zero duplicate rollback entries.
-2. **Graduation comparison (models on vs. models offline):** Compare four cases — **normal day**, **benign promotion**, **sustained anomaly**, and **broad-rule incident (all rules fail replay)** — first with AI review enabled, then with models offline. Only the explanation text / manual-review flag may change; evidence counts, replay decisions, and original event rows must stay **identical**.
+2. **Graduation comparison (models on vs. models offline):** Compare four cases — **normal day**, **benign promotion**, **sustained anomaly**, and **broad-rule incident (all rules fail replay)** — first with AI review enabled, then with models offline. Only the explanation text / manual-review flag may change; evidence counts, replay decisions, and original event rows must stay **identical**. Any failed replay gate or active global stop prevents simulation even if both AI reviewers voted `alert`, and you must be able to reconstruct every decision from the audit record with AI turned off.
 
 ---
 

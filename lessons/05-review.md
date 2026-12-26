@@ -50,7 +50,7 @@ Never overwrite the `00:15` entry or alter the original traffic counts. Append a
 | `shop-01` | `Sam` | `2026-01-08 00:15` | `dismissed` | Release log confirms broken product link |
 | `shop-01` | `Sam` | `2026-01-08 00:25` | `reopened` | Errors continue after link repair |
 
-Every entry records **who, when, what action, and why**, so the next analyst can reconstruct the full timeline.
+Every entry records **who, when, what action, and why**, along with the **`rule_version`**, **`evidence_version`**, and **`failed_checks`**. Keep **investigation status** (`open`, `dismissed`, `reopened`) separate from **rule recommendation** (`recommended`, `withheld`) so a strong alert can stay open even when its proposed rule is withheld. If either the rule or the evidence version changes, any earlier approval becomes stale and requires a fresh replay.
 
 ---
 

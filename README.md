@@ -1,6 +1,6 @@
 # MyAutoWAF · Learn to build a stateful web application firewall
 
-Two websites each receive **120 requests in ten minutes**. One needs a closer look. How would you tell which one?
+Two websites each receive **120 requests in ten minutes**. One needs a closer look. Every decision in this course comes back to two questions: **How unusual is this traffic?** and **What would happen to ordinary visitors if we applied this rule?**
 
 In this learning project you’ll start with a small comparison and work up to a system that reviews traffic over time. A web application firewall (WAF) examines requests to a web application. *Stateful* means it remembers earlier activity. MyAutoWAF starts in alert-only mode. You’ll work with made-up traffic on your own computer, creating the lab and application files step by step as you go.
 
