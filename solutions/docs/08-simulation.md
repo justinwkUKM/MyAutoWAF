@@ -10,6 +10,8 @@
 - **Per-zone capacity cap:** `activate()` enforces `max_active_per_zone` independently per site—deferring a second `shop.test` rule (`deferred_capacity`) while still permitting a qualifying `docs.test` rule.
 - **Persistent state across restarts:** `trigger_global_stop()` retires all currently active rules with a `retired_at_minute` timestamp, and `snapshot()` / `restore()` round-trip the full rule table, event log, and `seen_transition_ids`. Calling `clear_global_stop()` allows future activations without ever resurrecting previously retired rules.
 
+The simulator now accepts a `decision` instead of caller-supplied rule and zone strings. Pass the reviewed replay to `evaluate_policy`, then pass its decision to `activate`. See [the capstone](../../myautowaf/capstone.py) for the complete call sequence. Each rule name identifies one simulation lifetime.
+
 ## Verify
 
 ```bash

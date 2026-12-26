@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import json
+from dataclasses import asdict, dataclass
 from typing import Literal
+
+from myautowaf.policy import DecisionRecord
 
 
 @dataclass(frozen=True)
@@ -31,7 +34,9 @@ class OfflineRuleSimulator:
         self.log: list[dict] = []
         self._seen_transition_ids: set[str] = set()
 
-    def is_active(self, rule_id: str, minute: int, *, history_complete: bool = True) -> bool:
+    def is_active(
+        self, rule_id: str, minute: int, *, history_complete: bool = True
+    ) -> bool:
         if not history_complete:
             return False
         if self.global_stopped_at is not None and minute >= self.global_stopped_at:
@@ -56,24 +61,53 @@ class OfflineRuleSimulator:
         self,
         *,
         transition_id: str,
-        rule_id: str,
-        zone: str,
+        decision: DecisionRecord,
         start_minute: int,
         expiry_minute: int,
-        history_complete: bool = True,
-    ) -> Literal["activated", "deferred_capacity", "blocked_stop", "blocked_incomplete", "duplicate"]:
+    ) -> Literal[
+        "activated", "deferred_capacity", "blocked_stop", "blocked_policy", "duplicate"
+    ]:
         if transition_id in self._seen_transition_ids:
             return "duplicate"
         self._seen_transition_ids.add(transition_id)
 
-        if not history_complete:
-            self.log.append({"transition_id": transition_id, "event": "blocked_incomplete", "rule_id": rule_id})
-            return "blocked_incomplete"
-        if self.global_stopped_at is not None and start_minute >= self.global_stopped_at:
-            self.log.append({"transition_id": transition_id, "event": "blocked_stop", "rule_id": rule_id})
+        rule_id, zone = decision.replay.rule_name, decision.replay.case.zone
+        if (
+            not decision.simulation_allowed
+            or start_minute >= expiry_minute
+            or rule_id in self.rules
+        ):
+            self.log.append(
+                {
+                    "transition_id": transition_id,
+                    "event": "blocked_policy",
+                    "rule_id": rule_id,
+                }
+            )
+            return "blocked_policy"
+        if (
+            self.global_stopped_at is not None
+            and start_minute >= self.global_stopped_at
+        ):
+            self.log.append(
+                {
+                    "transition_id": transition_id,
+                    "event": "blocked_stop",
+                    "rule_id": rule_id,
+                }
+            )
             return "blocked_stop"
-        if len(self.active_rules_for_zone(zone, start_minute)) >= self.max_active_per_zone:
-            self.log.append({"transition_id": transition_id, "event": "deferred_capacity", "rule_id": rule_id})
+        if (
+            len(self.active_rules_for_zone(zone, start_minute))
+            >= self.max_active_per_zone
+        ):
+            self.log.append(
+                {
+                    "transition_id": transition_id,
+                    "event": "deferred_capacity",
+                    "rule_id": rule_id,
+                }
+            )
             return "deferred_capacity"
 
         self.rules[rule_id] = SimulatedRule(
@@ -82,10 +116,20 @@ class OfflineRuleSimulator:
             start_minute=start_minute,
             expiry_minute=expiry_minute,
         )
-        self.log.append({"transition_id": transition_id, "event": "activated", "rule_id": rule_id, "minute": start_minute})
+        self.log.append(
+            {
+                "transition_id": transition_id,
+                "event": "activated",
+                "rule_id": rule_id,
+                "minute": start_minute,
+                "decision": json.loads(json.dumps(asdict(decision), default=str)),
+            }
+        )
         return "activated"
 
-    def rollback(self, *, transition_id: str, rule_id: str, minute: int, reason: str) -> bool:
+    def rollback(
+        self, *, transition_id: str, rule_id: str, minute: int, reason: str
+    ) -> bool:
         if transition_id in self._seen_transition_ids:
             return False
         self._seen_transition_ids.add(transition_id)
@@ -99,10 +143,20 @@ class OfflineRuleSimulator:
                 retired_at_minute=minute,
                 retire_reason=reason,
             )
-        self.log.append({"transition_id": transition_id, "event": "rollback", "rule_id": rule_id, "minute": minute, "reason": reason})
+        self.log.append(
+            {
+                "transition_id": transition_id,
+                "event": "rollback",
+                "rule_id": rule_id,
+                "minute": minute,
+                "reason": reason,
+            }
+        )
         return True
 
-    def trigger_global_stop(self, *, transition_id: str, minute: int, reason: str = "manual_stop") -> None:
+    def trigger_global_stop(
+        self, *, transition_id: str, minute: int, reason: str = "manual_stop"
+    ) -> None:
         if transition_id in self._seen_transition_ids:
             return
         self._seen_transition_ids.add(transition_id)
@@ -117,7 +171,14 @@ class OfflineRuleSimulator:
                     retired_at_minute=minute,
                     retire_reason=reason,
                 )
-        self.log.append({"transition_id": transition_id, "event": "global_stop", "minute": minute, "reason": reason})
+        self.log.append(
+            {
+                "transition_id": transition_id,
+                "event": "global_stop",
+                "minute": minute,
+                "reason": reason,
+            }
+        )
 
     def clear_global_stop(self, *, transition_id: str, minute: int) -> None:
         """Resetting the stop switch allows new rules but never resurrects retired ones."""
@@ -125,7 +186,9 @@ class OfflineRuleSimulator:
             return
         self._seen_transition_ids.add(transition_id)
         self.global_stopped_at = None
-        self.log.append({"transition_id": transition_id, "event": "clear_stop", "minute": minute})
+        self.log.append(
+            {"transition_id": transition_id, "event": "clear_stop", "minute": minute}
+        )
 
     def snapshot(self) -> dict:
         return {

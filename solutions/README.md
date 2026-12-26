@@ -14,9 +14,10 @@ This branch contains reference implementations, walkthrough notes, and an automa
 | 6. Ranking & splits | [06-ranking.md](docs/06-ranking.md) | [`myautowaf/ranking.py`](../myautowaf/ranking.py) | — |
 | 7. AI explanations | [07-explanations.md](docs/07-explanations.md) | [`myautowaf/explanations.py`](../myautowaf/explanations.py) | — |
 | 8. Offline simulation | [08-simulation.md](docs/08-simulation.md) | [`myautowaf/simulator.py`](../myautowaf/simulator.py), [`myautowaf/policy.py`](../myautowaf/policy.py) | — |
-| 10. Incident links | — | [`myautowaf/links.py`](../myautowaf/links.py) | — |
-| 11. Tiered investigation | — | [`myautowaf/investigation.py`](../myautowaf/investigation.py) | — |
-| 12–13. Benchmark & capstone | — | [`myautowaf/benchmark.py`](../myautowaf/benchmark.py) | — |
+| 10. Incident links | [10-incident-links.md](docs/10-incident-links.md) | [`myautowaf/links.py`](../myautowaf/links.py) | — |
+| 11. Tiered investigation | [11-tiered-investigation.md](docs/11-tiered-investigation.md) | [`myautowaf/investigation.py`](../myautowaf/investigation.py) | — |
+| 12. Benchmark | [12-benchmark.md](docs/12-benchmark.md) | [`myautowaf/benchmark.py`](../myautowaf/benchmark.py) | [Lab reader](../myautowaf/lab.py) |
+| 13. Capstone | [13-capstone.md](docs/13-capstone.md) | [`myautowaf/capstone.py`](../myautowaf/capstone.py) | [Integration tests](../tests/test_integration.py) |
 
 ## Run the full test suite
 

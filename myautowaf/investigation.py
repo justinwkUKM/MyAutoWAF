@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Iterable
 
-from myautowaf.replay import ReplayResult
+from myautowaf.detector import Decision
+from myautowaf.replay import ReplayResult, utc
 
 
 @dataclass(frozen=True)
@@ -27,14 +29,13 @@ class InvestigationReport:
     anomaly_visible: bool
     rule_recommended: bool
     replay_reasons: tuple[str, ...]
+    available_records: tuple[str, ...]
     plausible_causes: tuple[str, ...]
 
 
 def investigate_window(
     *,
-    zone: str,
-    window_requests: int,
-    window_errors: int,
+    detector_decision: Decision,
     decision_ts: str,
     replay: ReplayResult,
     deployments: Iterable[DeploymentRecord] = (),
@@ -44,17 +45,29 @@ def investigate_window(
     Deployment context enriches plausible_causes for human review, but never
     hides the anomaly and never waives any replay safety gate.
     """
+    zone = replay.case.zone
+    if utc(decision_ts) < replay.case.end:
+        raise ValueError("Decision predates incident end")
+    available = [
+        d
+        for d in deployments
+        if d.zone == zone
+        and utc(d.ts) <= utc(decision_ts)
+        and (d.event_type, d.source)
+        in {("deployment", "ci-deploy-log"), ("maintenance", "ops-schedule")}
+    ]
     causes = tuple(
         f"{d.record_id} ({d.ts}): {d.summary} on {d.route}"
-        for d in deployments
-        if d.zone == zone and d.ts <= decision_ts
+        for d in available
+        if replay.case.start - timedelta(minutes=30) <= utc(d.ts) <= replay.case.start
     )
     return InvestigationReport(
         zone=zone,
-        window_requests=window_requests,
-        window_errors=window_errors,
-        anomaly_visible=window_errors > 0,
+        window_requests=replay.requests,
+        window_errors=replay.errors,
+        anomaly_visible=detector_decision == "REVIEW",
         rule_recommended=replay.recommended,
         replay_reasons=replay.reasons,
+        available_records=tuple(d.record_id for d in available),
         plausible_causes=causes,
     )

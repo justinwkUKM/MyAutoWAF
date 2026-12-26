@@ -6,6 +6,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal
 
+from myautowaf.replay import ReplayResult
+
 Action = Literal["acknowledged", "dismissed", "reopened", "simulation_approved"]
 
 
@@ -25,6 +27,7 @@ class AuditEntry:
     ts: datetime
     action: Action
     reason: str
+    replay: ReplayResult | None = None
 
 
 @dataclass
@@ -63,14 +66,23 @@ class ReviewService:
         ts: datetime,
         action: Action,
         reason: str,
+        replay: ReplayResult | None = None,
     ) -> AuditEntry:
         record = self._incidents[incident_id]
         if record.zone not in reviewer.reviewable_zones:
             self.denied_access_events.append((reviewer.user_id, incident_id, "review"))
             raise PermissionError("Review permission required")
 
-        if submission_id in self._seen_submissions:
-            return self._seen_submissions[submission_id]
+        if action == "simulation_approved" and (
+            replay is None or not replay.recommended
+        ):
+            raise ValueError("Approval requires a passing replay")
+        if replay is not None and (
+            replay.case.zone != record.zone
+            or replay.case.incident_id != incident_id
+            or ts < replay.case.end
+        ):
+            raise ValueError("Replay does not belong to this review")
 
         entry = AuditEntry(
             submission_id=submission_id,
@@ -80,7 +92,13 @@ class ReviewService:
             ts=ts,
             action=action,
             reason=reason,
+            replay=replay,
         )
+        previous = self._seen_submissions.get(submission_id)
+        if previous is not None:
+            if previous != entry:
+                raise ValueError("Conflicting submission ID")
+            return previous
         record.audit_log.append(entry)
         self._seen_submissions[submission_id] = entry
         return entry

@@ -64,6 +64,12 @@ class IncidentLinkStore:
             expires_at=(now + timedelta(hours=ttl_hours)).isoformat(),
             reason=f"{len(shared_routes)} shared anomalous routes + {first.dominant_error_class}",
         )
+        for previous in self.active_links(zone=first.zone, at_ts=now):
+            if {previous.from_incident_id, previous.to_incident_id} == {
+                first.incident_id,
+                second.incident_id,
+            }:
+                return previous
         self._links.append(link)
         return link
 
@@ -71,11 +77,14 @@ class IncidentLinkStore:
         return [
             lk
             for lk in self._links
-            if lk.zone == zone and at_ts < datetime.fromisoformat(lk.expires_at)
+            if lk.zone == zone
+            and datetime.fromisoformat(lk.created_at)
+            <= at_ts
+            < datetime.fromisoformat(lk.expires_at)
         ]
 
     def snapshot(self) -> list[dict]:
-        return [vars(lk) for lk in self._links]
+        return [vars(lk).copy() for lk in self._links]
 
     @classmethod
     def restore(cls, rows: list[dict]) -> "IncidentLinkStore":

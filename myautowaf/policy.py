@@ -1,104 +1,63 @@
-"""Phase 2: Deterministic policy engine uniting replay, review, and simulation."""
-
-from __future__ import annotations
+"""One immutable replay, reviewer audit entry and policy decision per case."""
 
 from dataclasses import dataclass
 from typing import Literal
 
 from myautowaf.explanations import Verdict
-from myautowaf.replay import ReplayResult
+from myautowaf.replay import Case, ReplayResult
+from myautowaf.review import AuditEntry
 
 InvestigationStatus = Literal["open", "dismissed", "reopened"]
-RuleRecommendation = Literal["recommended", "withheld"]
-
-
-@dataclass(frozen=True)
-class RuleApproval:
-    incident_id: str
-    zone: str
-    rule_version: str
-    evidence_version: str
-    reviewer: str
-    submission_id: str
 
 
 @dataclass(frozen=True)
 class DecisionRecord:
-    incident_id: str
-    zone: str
-    rule_version: str
-    evidence_version: str
-    counts: dict[str, int]
+    replay: ReplayResult
+    review: AuditEntry | None
     failed_checks: tuple[str, ...]
     investigation_status: InvestigationStatus
-    rule_recommendation: RuleRecommendation
-    reviewer_action: str | None
-    simulation_allowed: bool
+
+    @property
+    def rule_recommendation(self):
+        return (
+            "recommended"
+            if self.replay.recommended and "STALE_REPLAY" not in self.failed_checks
+            else "withheld"
+        )
+
+    @property
+    def simulation_allowed(self):
+        return (
+            not self.failed_checks
+            and self.replay.recommended
+            and self.investigation_status in ("open", "reopened")
+            and self.review is not None
+            and self.review.action == "simulation_approved"
+            and self.review.replay == self.replay
+            and self.review.zone == self.replay.case.zone
+            and self.review.incident_id == self.replay.case.incident_id
+        )
 
 
 def evaluate_policy(
     *,
-    incident_id: str,
-    zone: str,
-    evidence_version: str,
-    counts: dict[str, int],
+    case: Case,
     replay: ReplayResult,
+    approval: AuditEntry | None = None,
     investigation_status: InvestigationStatus = "open",
-    approval: RuleApproval | None = None,
     global_stop: bool = False,
     ai_verdicts: tuple[Verdict, Verdict] | None = None,
 ) -> DecisionRecord:
-    """Single deterministic policy function for replay, review, and simulation.
-
-    Guarantees:
-    - Investigation status stays independent of rule recommendation (a strong
-      alert can stay 'open' while its proposed rule is 'withheld').
-    - Any failed replay gate withholds the rule even if two AI reviewers voted
-      'alert'.
-    - A global stop prevents simulation.
-    - Changing evidence_version or rule_version invalidates prior approval.
-    - Every decision is reconstructable with ai_verdicts=None (AI turned off).
-    """
-    failed: list[str] = list(replay.reasons)
-    rule_recommendation: RuleRecommendation = "recommended" if replay.recommended else "withheld"
-
+    """AI is advisory. Only a matching, reviewed snapshot can enter the simulator."""
+    failed = list(replay.reasons)
+    if case != replay.case:
+        failed.append("STALE_REPLAY")
     if global_stop:
         failed.append("GLOBAL_STOP_ACTIVE")
-
-    reviewer_action: str | None = None
-    approval_valid = False
-    if approval is not None:
-        reviewer_action = f"approved_by:{approval.reviewer}"
-        if (
-            approval.incident_id == incident_id
-            and approval.zone == zone
-            and approval.rule_version == replay.rule_version
-            and approval.evidence_version == evidence_version
-        ):
-            approval_valid = True
-        else:
-            failed.append("STALE_APPROVAL")
-
-    # AI verdicts are advisory only and can never override a failed replay gate,
-    # a global stop, or a missing/stale human approval.
-    _ = ai_verdicts
-
-    simulation_allowed = (
-        rule_recommendation == "recommended"
-        and not global_stop
-        and approval_valid
-        and investigation_status != "dismissed"
-    )
-
-    return DecisionRecord(
-        incident_id=incident_id,
-        zone=zone,
-        rule_version=replay.rule_version,
-        evidence_version=evidence_version,
-        counts=dict(counts),
-        failed_checks=tuple(failed),
-        investigation_status=investigation_status,
-        rule_recommendation=rule_recommendation,
-        reviewer_action=reviewer_action,
-        simulation_allowed=simulation_allowed,
-    )
+    if approval is not None and (
+        approval.replay != replay
+        or approval.zone != case.zone
+        or approval.incident_id != case.incident_id
+    ):
+        failed.append("STALE_APPROVAL")
+    return DecisionRecord(replay, approval, tuple(failed), investigation_status)

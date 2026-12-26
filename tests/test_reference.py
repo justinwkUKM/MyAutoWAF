@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -17,19 +18,61 @@ from myautowaf.explanations import (
     validate_counts_answer,
 )
 from myautowaf.importer import ImportReceipt, InMemoryEventStore
-from myautowaf.policy import RuleApproval, evaluate_policy
+from myautowaf.policy import evaluate_policy
 from myautowaf.ranking import IncidentSpan, chronological_split, evaluate_ranking
-from myautowaf.replay import CandidateRule, HistoryCoverage, build_history_coverage, replay_rule
-from myautowaf.review import IncidentRecord, ReviewService, Reviewer
+from myautowaf.replay import CandidateRule, Case, build_history_coverage, replay_rule
+from myautowaf.review import IncidentRecord, Reviewer, ReviewService
 from myautowaf.simulator import OfflineRuleSimulator
 from scripts.generate_traffic import STUFFING_ASN, STUFFING_JA4, generate_dataset
 
+START = datetime(2026, 1, 1, tzinfo=timezone.utc)
+DAY8 = START + timedelta(days=7)
+STEP = timedelta(minutes=10)
+CASE = Case("shop.test", "shop-01", "v1", DAY8, DAY8 + STEP)
 
-def _seven_day_coverage(zone: str = "shop.test") -> HistoryCoverage:
-    start = datetime(2026, 1, 1, 0, 0, tzinfo=timezone.utc)
-    end = start + timedelta(days=7)
-    statuses = {start + timedelta(minutes=10 * i): "complete" for i in range(7 * 144)}
-    return build_history_coverage(zone=zone, start_ts=start, end_ts=end, window_statuses=statuses)
+
+def fixture(n=1008, *, zone="shop.test", name="narrow"):
+    hist = [
+        dict(event_id=i, zone=zone, ts=START + (i % 1008) * STEP, route="/other", status=200)
+        for i in range(n)
+    ]
+    current = [dict(event_id=n, zone=zone, route="/sample", ts=DAY8, status=404)]
+    return CandidateRule(name, zone, {"route": "/sample"}), dict(
+        case=replace(CASE, zone=zone),
+        suspicious_events=current,
+        benign_now_events=[],
+        historical_events=hist,
+        coverage=receipts(hist, zone),
+    )
+
+
+def receipts(hist, zone="shop.test"):
+    counts = {START + i * STEP: 0 for i in range(1008)}
+    for e in hist:
+        counts[e["ts"]] += 1
+    return build_history_coverage(zone=zone, start_ts=START, end_ts=DAY8, window_counts=counts)
+
+
+def approve(replay):
+    case = replay.case
+    svc = ReviewService()
+    svc.add_incident(IncidentRecord(case.incident_id, case.zone, "test case"))
+    zones = frozenset({case.zone})
+    return svc.submit_review(
+        Reviewer("sam", zones, zones),
+        incident_id=case.incident_id,
+        submission_id="s1",
+        ts=case.end,
+        action="simulation_approved",
+        reason="passed replay",
+        replay=replay,
+    )
+
+
+def decision(name, zone):
+    rule, kw = fixture(zone=zone, name=name)
+    replay = replay_rule(rule, **kw)
+    return evaluate_policy(case=replay.case, replay=replay, approval=approve(replay))
 
 
 # --- Stage 1: Import receipts & allowlist redaction ---
@@ -38,7 +81,13 @@ def _seven_day_coverage(zone: str = "shop.test") -> HistoryCoverage:
 def test_stage1_import_receipt_and_redaction() -> None:
     store = InMemoryEventStore()
     batch = [
-        {"zone": "shop.test", "event_id": 1, "status": 200, "cookie": "secret-session", "authorization": "Bearer xyz"},
+        {
+            "zone": "shop.test",
+            "event_id": 1,
+            "status": 200,
+            "cookie": "secret-session",
+            "authorization": "Bearer xyz",
+        },
         {"zone": "docs.test", "event_id": 1, "status": 200},
         {"zone": "shop.test", "event_id": 1, "status": 200},  # duplicate
         {"event_id": 2, "status": 200},  # invalid: missing zone
@@ -91,10 +140,7 @@ def test_stage3_detector_boundaries_and_guards() -> None:
 
 def test_stage3_incident_grouping_cap_and_overlap() -> None:
     t0 = datetime(2026, 1, 8, 10, 0, tzinfo=timezone.utc)
-    cands = [
-        Candidate("shop.test", "scan", t0 + timedelta(minutes=10 * i), "g1")
-        for i in range(4)
-    ]
+    cands = [Candidate("shop.test", "scan", t0 + timedelta(minutes=10 * i), "g1") for i in range(4)]
     incidents = group_candidates(cands)
     assert [len(i.candidates) for i in incidents] == [3, 1]
 
@@ -115,62 +161,55 @@ def test_stage3_incident_grouping_cap_and_overlap() -> None:
 # --- Stage 4 & Phase 1: Enforceable 7-day coverage, exact 0.01% boundary & verified bots ---
 
 
-def test_stage4_exact_threshold_and_safety_gates() -> None:
-    rule = CandidateRule("narrow", "shop.test", {"asn": 64542, "ja4": "bad"})
-    susp = [{"zone": "shop.test", "asn": 64542, "ja4": "bad", "verified_bot": False} for _ in range(10)]
-    hist_9999 = [{"zone": "shop.test", "asn": 64512, "ja4": "ok", "verified_bot": False} for _ in range(9998)]
-    hist_9999.append({"zone": "shop.test", "asn": 64542, "ja4": "bad", "verified_bot": False})
-    cov = _seven_day_coverage("shop.test")
-
-    # 1 / 9999 > 0.01% even though it rounds to 0.01% at 2 decimal places
-    res_over = replay_rule(rule, suspicious_events=susp, benign_now_events=[], historical_events=hist_9999, coverage=cov)
-    assert res_over.recommended is False
-    assert "HISTORICAL_IMPACT_TOO_HIGH" in res_over.reasons
-
-    # 1 / 10000 == 0.01% exactly -> passes
-    hist_10000 = hist_9999 + [{"zone": "shop.test", "asn": 64512, "ja4": "ok", "verified_bot": False}]
-    res_ok = replay_rule(rule, suspicious_events=susp, benign_now_events=[], historical_events=hist_10000, coverage=cov)
-    assert res_ok.recommended is True
-
-    # Verified bot match blocks recommendation even at 0.01%
-    hist_bot = hist_10000[:-1] + [{"zone": "shop.test", "asn": 64542, "ja4": "bad", "verified_bot": True}]
-    res_bot = replay_rule(rule, suspicious_events=susp, benign_now_events=[], historical_events=hist_bot, coverage=cov)
-    assert res_bot.recommended is False
-    assert "MATCHES_VERIFIED_BOT" in res_bot.reasons
+@pytest.mark.parametrize(
+    "n,bot,reason",
+    [
+        (9999, False, "HISTORICAL_IMPACT_TOO_HIGH"),
+        (10000, False, None),
+        (10000, True, "MATCHES_VERIFIED_BOT"),
+    ],
+)
+def test_stage4_exact_threshold_and_safety_gates(n, bot, reason):
+    rule, kw = fixture(n)
+    kw["historical_events"][0].update(route="/sample", verified_bot=bot)
+    result = replay_rule(rule, **kw)
+    assert result.recommended == (reason is None)
+    if reason:
+        assert reason in result.reasons
 
 
-def test_phase1_replay_coverage_enforcement() -> None:
-    rule = CandidateRule("narrow", "shop.test", {"asn": 64542, "ja4": "bad"})
-    susp = [{"zone": "shop.test", "asn": 64542, "ja4": "bad", "verified_bot": False} for _ in range(10)]
-    hist = [{"zone": "shop.test", "asn": 64512, "ja4": "ok", "verified_bot": False} for _ in range(10000)]
+def test_phase1_replay_coverage_enforcement():
+    rule, kw = fixture()
+    hist = kw["historical_events"]
+    hist.pop(1)
+    cov = receipts(hist)
+    assert cov.is_complete and cov.known_empty_windows == 1
+    assert replay_rule(rule, **dict(kw, coverage=cov)).recommended
+    assert "HISTORY_MISMATCH" in replay_rule(rule, **kw).reasons
+    assert "UNKNOWN_COVERAGE" in replay_rule(rule, **dict(kw, coverage=None)).reasons
+    for start in (START, START + timedelta(hours=12)):
+        short = build_history_coverage(
+            zone=CASE.zone,
+            start_ts=start,
+            end_ts=start + timedelta(days=6),
+            window_counts={start + i * STEP: 1 for i in range(864)},
+        )
+        assert not short.is_complete
+        assert "INCOMPLETE_HISTORY" in replay_rule(rule, **dict(kw, coverage=short)).reasons
+    for bad in (
+        replace(cov, counts=(None,) + cov.counts[1:]),
+        replace(cov, counts=(0,) * 144 + cov.counts[144:]),
+        replace(cov, start_ts=START - timedelta(days=1), end_ts=DAY8 - timedelta(days=1)),
+        replace(cov, zone="docs.test"),
+    ):
+        assert not replay_rule(rule, **dict(kw, coverage=bad)).recommended
 
-    start = datetime(2026, 1, 1, 0, 0, tzinfo=timezone.utc)
-    end_7d = start + timedelta(days=7)
 
-    # 1. Seven complete days (including a known-empty window, still traffic on all 7 days) -> qualifies
-    statuses_7d = {start + timedelta(minutes=10 * i): "complete" for i in range(7 * 144)}
-    statuses_7d[start + timedelta(minutes=10)] = "empty"
-    cov_7d = build_history_coverage(zone="shop.test", start_ts=start, end_ts=end_7d, window_statuses=statuses_7d)
-    assert cov_7d.known_empty_windows == 1 and cov_7d.missing_windows == 0 and cov_7d.days_with_traffic == 7
-    assert replay_rule(rule, suspicious_events=susp, benign_now_events=[], historical_events=hist, coverage=cov_7d).recommended is True
-
-    # 2. Six days only -> withheld
-    end_6d = start + timedelta(days=6)
-    statuses_6d = {start + timedelta(minutes=10 * i): "complete" for i in range(6 * 144)}
-    cov_6d = build_history_coverage(zone="shop.test", start_ts=start, end_ts=end_6d, window_statuses=statuses_6d)
-    res_6d = replay_rule(rule, suspicious_events=susp, benign_now_events=[], historical_events=hist, coverage=cov_6d)
-    assert res_6d.recommended is False and "INCOMPLETE_HISTORY" in res_6d.reasons
-
-    # 3. Missing interval (1 window dropped) -> withheld
-    statuses_gap = dict(statuses_7d)
-    statuses_gap[start + timedelta(hours=12)] = "missing"
-    cov_gap = build_history_coverage(zone="shop.test", start_ts=start, end_ts=end_7d, window_statuses=statuses_gap)
-    res_gap = replay_rule(rule, suspicious_events=susp, benign_now_events=[], historical_events=hist, coverage=cov_gap)
-    assert res_gap.recommended is False and "INCOMPLETE_HISTORY" in res_gap.reasons
-
-    # 4. Unknown coverage (None) -> withheld
-    res_unknown = replay_rule(rule, suspicious_events=susp, benign_now_events=[], historical_events=hist, coverage=None)
-    assert res_unknown.recommended is False and "UNKNOWN_COVERAGE" in res_unknown.reasons
+@pytest.mark.parametrize("change", [{"zone": "docs.test"}, {"ts": DAY8}, {"event_id": 1}, {"ts": None}])
+def test_unrelated_or_invalid_history(change):
+    rule, kw = fixture()
+    kw["historical_events"][0].update(change)
+    assert not replay_rule(rule, **kw).recommended
 
 
 # --- Stage 5: Zone isolation, audit trail & idempotent alerts ---
@@ -218,9 +257,24 @@ def test_stage5_permissions_audit_and_notifications() -> None:
     assert e1 == e1_retry
     assert len(svc.get_incident(shop_reviewer, "shop-01").audit_log) == 1
 
-    assert svc.send_notification(zone="shop.test", incident_id="shop-01", notification_type="initial", destination="ops") is True
-    assert svc.send_notification(zone="shop.test", incident_id="shop-01", notification_type="initial", destination="ops") is False
-    assert svc.send_notification(zone="shop.test", incident_id="shop-01", notification_type="initial", destination="sec") is True
+    assert (
+        svc.send_notification(
+            zone="shop.test", incident_id="shop-01", notification_type="initial", destination="ops"
+        )
+        is True
+    )
+    assert (
+        svc.send_notification(
+            zone="shop.test", incident_id="shop-01", notification_type="initial", destination="ops"
+        )
+        is False
+    )
+    assert (
+        svc.send_notification(
+            zone="shop.test", incident_id="shop-01", notification_type="initial", destination="sec"
+        )
+        is True
+    )
 
 
 # --- Stage 6: Ranking budgets & leak-free chronological splits ---
@@ -243,10 +297,26 @@ def test_stage6_ranking_and_chronological_split() -> None:
     test_start = datetime(2026, 1, 29, 0, 0, tzinfo=timezone.utc)
     split = chronological_split(
         [
-            IncidentSpan("i1", datetime(2026, 1, 5, tzinfo=timezone.utc), datetime(2026, 1, 5, 1, tzinfo=timezone.utc)),
-            IncidentSpan("i2", datetime(2026, 1, 23, tzinfo=timezone.utc), datetime(2026, 1, 23, 1, tzinfo=timezone.utc)),
-            IncidentSpan("cross", datetime(2026, 1, 28, 23, 50, tzinfo=timezone.utc), datetime(2026, 1, 29, 0, 20, tzinfo=timezone.utc)),
-            IncidentSpan("i3", datetime(2026, 1, 30, tzinfo=timezone.utc), datetime(2026, 1, 30, 1, tzinfo=timezone.utc)),
+            IncidentSpan(
+                "i1",
+                datetime(2026, 1, 5, tzinfo=timezone.utc),
+                datetime(2026, 1, 5, 1, tzinfo=timezone.utc),
+            ),
+            IncidentSpan(
+                "i2",
+                datetime(2026, 1, 23, tzinfo=timezone.utc),
+                datetime(2026, 1, 23, 1, tzinfo=timezone.utc),
+            ),
+            IncidentSpan(
+                "cross",
+                datetime(2026, 1, 28, 23, 50, tzinfo=timezone.utc),
+                datetime(2026, 1, 29, 0, 20, tzinfo=timezone.utc),
+            ),
+            IncidentSpan(
+                "i3",
+                datetime(2026, 1, 30, tzinfo=timezone.utc),
+                datetime(2026, 1, 30, 1, tzinfo=timezone.utc),
+            ),
         ],
         val_start=val_start,
         test_start=test_start,
@@ -262,7 +332,9 @@ def test_stage6_ranking_and_chronological_split() -> None:
 
 def test_stage7_voting_and_citation_enforcement() -> None:
     verdicts = ("alert", "benign", "abstain")
-    escalations = sum(1 for a in verdicts for b in verdicts if route_dual_review(a, b) == "escalate_human")
+    escalations = sum(
+        1 for a in verdicts for b in verdicts if route_dual_review(a, b) == "escalate_human"
+    )
     assert escalations == 7
     assert route_dual_review("alert", "alert") == "explain"
     assert route_dual_review("benign", "benign") == "record_benign"
@@ -274,9 +346,15 @@ def test_stage7_voting_and_citation_enforcement() -> None:
     assert validate_counts_answer(None, evidence) is False
 
     records = {
-        "ev-shop-v1": EvidenceRecord("ev-shop-v1", "shop.test", "shop-01", "v1", {"requests": 120, "errors": 100}),
-        "ev-shop-v2": EvidenceRecord("ev-shop-v2", "shop.test", "shop-01", "v2", {"requests": 120, "errors": 100}),
-        "ev-docs-v1": EvidenceRecord("ev-docs-v1", "docs.test", "docs-01", "v1", {"requests": 120, "errors": 0}),
+        "ev-shop-v1": EvidenceRecord(
+            "ev-shop-v1", "shop.test", "shop-01", "v1", {"requests": 120, "errors": 100}
+        ),
+        "ev-shop-v2": EvidenceRecord(
+            "ev-shop-v2", "shop.test", "shop-01", "v2", {"requests": 120, "errors": 100}
+        ),
+        "ev-docs-v1": EvidenceRecord(
+            "ev-docs-v1", "docs.test", "docs-01", "v1", {"requests": 120, "errors": 0}
+        ),
     }
     good_answer = {"requests": 120, "errors": 100}
 
@@ -313,20 +391,40 @@ def test_stage7_voting_and_citation_enforcement() -> None:
 
 def test_stage8_simulator_expiry_rollback_stop_and_restart() -> None:
     sim = OfflineRuleSimulator(max_active_per_zone=1)
-    assert sim.activate(transition_id="t1", rule_id="r1", zone="shop.test", start_minute=0, expiry_minute=20) == "activated"
+    assert (
+        sim.activate(
+            transition_id="t1", decision=decision("r1", "shop.test"), start_minute=0, expiry_minute=20
+        )
+        == "activated"
+    )
     assert sim.is_active("r1", 0) is True
     assert sim.is_active("r1", 19) is True
     assert sim.is_active("r1", 20) is False
     assert sim.is_active("r1", 5, history_complete=False) is False
 
-    assert sim.activate(transition_id="t2", rule_id="r2", zone="shop.test", start_minute=5, expiry_minute=25) == "deferred_capacity"
-    assert sim.activate(transition_id="t3", rule_id="r3", zone="docs.test", start_minute=5, expiry_minute=25) == "activated"
+    assert (
+        sim.activate(
+            transition_id="t2", decision=decision("r2", "shop.test"), start_minute=5, expiry_minute=25
+        )
+        == "deferred_capacity"
+    )
+    assert (
+        sim.activate(
+            transition_id="t3", decision=decision("r3", "docs.test"), start_minute=5, expiry_minute=25
+        )
+        == "activated"
+    )
 
     sim.trigger_global_stop(transition_id="t4", minute=10)
     restarted = OfflineRuleSimulator.restore(sim.snapshot())
     assert restarted.is_active("r1", 10) is False
     assert restarted.is_active("r3", 10) is False
-    assert restarted.activate(transition_id="t5", rule_id="r4", zone="shop.test", start_minute=11, expiry_minute=30) == "blocked_stop"
+    assert (
+        restarted.activate(
+            transition_id="t5", decision=decision("r4", "shop.test"), start_minute=11, expiry_minute=30
+        )
+        == "blocked_stop"
+    )
 
     restarted.clear_global_stop(transition_id="t6", minute=12)
     assert restarted.is_active("r1", 13) is False
@@ -336,62 +434,42 @@ def test_stage8_simulator_expiry_rollback_stop_and_restart() -> None:
 # --- Phase 2: Deterministic policy engine across replay, review & simulation ---
 
 
-def test_phase2_deterministic_policy_traceability() -> None:
-    rule_v1 = CandidateRule("narrow", "shop.test", {"asn": 64542, "ja4": "bad"}, rule_version="r1")
-    susp = [{"zone": "shop.test", "asn": 64542, "ja4": "bad", "verified_bot": False} for _ in range(10)]
-    hist = [{"zone": "shop.test", "asn": 64512, "ja4": "ok", "verified_bot": False} for _ in range(10000)]
-    cov = _seven_day_coverage("shop.test")
-
-    passing_replay = replay_rule(rule_v1, suspicious_events=susp, benign_now_events=[], historical_events=hist, coverage=cov)
-    failing_replay = replay_rule(rule_v1, suspicious_events=susp, benign_now_events=[], historical_events=hist, coverage=None)
-    approval = RuleApproval("shop-01", "shop.test", "r1", "ev-1", "sam", "sub-1")
-    counts = {"requests": 120, "errors": 100}
-
-    # 1. Valid replay + matching approval + AI turned off -> reconstructable & simulation allowed
-    d_ok = evaluate_policy(
-        incident_id="shop-01", zone="shop.test", evidence_version="ev-1",
-        counts=counts, replay=passing_replay, approval=approval, ai_verdicts=None,
+def test_phase2_deterministic_policy_traceability():
+    rule, kw = fixture()
+    passed = replay_rule(rule, **kw)
+    approval = approve(passed)
+    good = evaluate_policy(case=CASE, replay=passed, approval=approval)
+    assert good.simulation_allowed and good.failed_checks == ()
+    assert not evaluate_policy(
+        case=CASE, replay=passed, approval=approval, global_stop=True
+    ).simulation_allowed
+    failed = replay_rule(rule, **dict(kw, coverage=None))
+    with pytest.raises(ValueError):
+        approve(failed)
+    withheld = evaluate_policy(case=CASE, replay=failed, ai_verdicts=("alert", "alert"))
+    assert withheld.rule_recommendation == "withheld" and withheld.investigation_status == "open"
+    sim = OfflineRuleSimulator()
+    assert (
+        sim.activate(transition_id="a", decision=withheld, start_minute=0, expiry_minute=20)
+        == "blocked_policy"
     )
-    assert d_ok.rule_recommendation == "recommended"
-    assert d_ok.investigation_status == "open"
-    assert d_ok.simulation_allowed is True
-    assert d_ok.failed_checks == ()
-
-    # 2. Failed replay withholds rule even with two positive AI votes, while incident stays open
-    d_fail = evaluate_policy(
-        incident_id="shop-01", zone="shop.test", evidence_version="ev-1",
-        counts=counts, replay=failing_replay, approval=approval, ai_verdicts=("alert", "alert"),
-    )
-    assert d_fail.rule_recommendation == "withheld"
-    assert d_fail.investigation_status == "open"
-    assert d_fail.simulation_allowed is False
-    assert "UNKNOWN_COVERAGE" in d_fail.failed_checks
-
-    # 3. Global stop prevents simulation
-    d_stop = evaluate_policy(
-        incident_id="shop-01", zone="shop.test", evidence_version="ev-1",
-        counts=counts, replay=passing_replay, approval=approval, global_stop=True,
-    )
-    assert d_stop.simulation_allowed is False
-    assert "GLOBAL_STOP_ACTIVE" in d_stop.failed_checks
-
-    # 4. Changed evidence_version invalidates prior approval
-    d_stale_ev = evaluate_policy(
-        incident_id="shop-01", zone="shop.test", evidence_version="ev-2",
-        counts=counts, replay=passing_replay, approval=approval,
-    )
-    assert d_stale_ev.simulation_allowed is False
-    assert "STALE_APPROVAL" in d_stale_ev.failed_checks
-
-    # 5. Modified rule_version invalidates prior approval
-    rule_v2 = CandidateRule("narrow", "shop.test", {"asn": 64542, "ja4": "bad"}, rule_version="r2")
-    replay_v2 = replay_rule(rule_v2, suspicious_events=susp, benign_now_events=[], historical_events=hist, coverage=cov)
-    d_stale_rule = evaluate_policy(
-        incident_id="shop-01", zone="shop.test", evidence_version="ev-1",
-        counts=counts, replay=replay_v2, approval=approval,
-    )
-    assert d_stale_rule.simulation_allowed is False
-    assert "STALE_APPROVAL" in d_stale_rule.failed_checks
+    assert not sim.rules
+    for changed in (
+        replace(CASE, zone="docs.test"),
+        replace(CASE, incident_id="other"),
+        replace(CASE, evidence_version="v2"),
+    ):
+        d = evaluate_policy(case=changed, replay=passed, approval=approval)
+        assert "STALE_REPLAY" in d.failed_checks and not d.simulation_allowed
+    for changed in (
+        replace(passed, rule_name="other"),
+        replace(passed, rule_version="r2"),
+        replace(passed, conditions=()),
+        replace(passed, case=replace(CASE, evidence_version="v2")),
+        replace(passed, requests=100),
+    ):
+        d = evaluate_policy(case=changed.case, replay=changed, approval=approval)
+        assert "STALE_APPROVAL" in d.failed_checks and not d.simulation_allowed
 
 
 # --- End-to-end check with generated synthetic traffic ---
@@ -406,11 +484,13 @@ def test_end_to_end_generated_credential_stuffing_replay(tmp_path: Path) -> None
     day8_start = "2026-01-08T00:00:00Z"
     shop_hist = [e for e in events if e["zone"] == "shop.test" and e["ts"] < day8_start]
     stuffing_susp = [
-        e for e in events
+        e
+        for e in events
         if e["zone"] == "shop.test" and label_by_key[(e["zone"], e["event_id"])] == "credential_stuffing"
     ]
     stuffing_benign_now = [
-        e for e in events
+        e
+        for e in events
         if e["zone"] == "shop.test"
         and "2026-01-08T14:00:00Z" <= e["ts"] < "2026-01-08T14:20:00Z"
         and label_by_key[(e["zone"], e["event_id"])] == "normal"
@@ -421,8 +501,10 @@ def test_end_to_end_generated_credential_stuffing_replay(tmp_path: Path) -> None
 
     start_ts = datetime(2026, 1, 1, 0, 0, tzinfo=timezone.utc)
     end_ts = datetime(2026, 1, 8, 0, 0, tzinfo=timezone.utc)
-    window_statuses = {ts: "complete" for (_, ts) in buckets}
-    cov = build_history_coverage(zone="shop.test", start_ts=start_ts, end_ts=end_ts, window_statuses=window_statuses)
+    window_counts = {ts: counts[0] for (_, ts), counts in buckets.items()}
+    cov = build_history_coverage(
+        zone="shop.test", start_ts=start_ts, end_ts=end_ts, window_counts=window_counts
+    )
 
     narrow_rule = CandidateRule(
         "stuffing-asn-ja4",
@@ -431,6 +513,7 @@ def test_end_to_end_generated_credential_stuffing_replay(tmp_path: Path) -> None
     )
     res = replay_rule(
         narrow_rule,
+        case=replace(CASE, start=DAY8 + timedelta(hours=14), end=DAY8 + timedelta(hours=14, minutes=20)),
         suspicious_events=stuffing_susp,
         benign_now_events=stuffing_benign_now,
         historical_events=shop_hist,
@@ -454,15 +537,23 @@ def test_phase3_lesson10_incident_links_restart_zone_and_expiry() -> None:
 
     store = IncidentLinkStore()
     lk = store.link_if_corroborated(inc1, inc2, now=t0, ttl_hours=6)
-    assert lk is not None and len(store.active_links(zone="shop.test", at_ts=t0 + timedelta(hours=1))) == 1
+    assert (
+        lk is not None and len(store.active_links(zone="shop.test", at_ts=t0 + timedelta(hours=1))) == 1
+    )
 
+    assert not store.active_links(zone="shop.test", at_ts=t0 - timedelta(seconds=1))
+    assert store.link_if_corroborated(inc2, inc1, now=t0 + timedelta(minutes=1)) == lk
+    assert len(store.active_links(zone="shop.test", at_ts=t0)) == 1
+    assert not store.active_links(zone="shop.test", at_ts=t0 + timedelta(hours=6))
     # Restart preserves valid link before expiry, expires cleanly after ttl_hours
     restarted = IncidentLinkStore.restore(store.snapshot())
     assert len(restarted.active_links(zone="shop.test", at_ts=t0 + timedelta(hours=2))) == 1
     assert len(restarted.active_links(zone="shop.test", at_ts=t0 + timedelta(hours=7))) == 0
 
     # Different zone and shared-fingerprint-only produce no link
-    other_zone = IncidentSummary("inc-3", "docs.test", "fp-a", frozenset({"/search", "/products/{id}"}), "4xx")
+    other_zone = IncidentSummary(
+        "inc-3", "docs.test", "fp-a", frozenset({"/search", "/products/{id}"}), "4xx"
+    )
     fp_only = IncidentSummary("inc-4", "shop.test", "fp-a", frozenset({"/unmatched"}), "4xx")
     assert restarted.link_if_corroborated(inc1, other_zone, now=t0) is None
     assert restarted.link_if_corroborated(inc1, fp_only, now=t0) is None
@@ -473,9 +564,16 @@ def test_phase4_lesson11_tiered_investigation_with_deployment_context(tmp_path: 
 
     generate_dataset(days=8, seed=42, out_dir=tmp_path)
     events = [json.loads(l) for l in (tmp_path / "events.jsonl").read_text().splitlines()]
-    deps = [DeploymentRecord(**json.loads(l)) for l in (tmp_path / "deployments.jsonl").read_text().splitlines()]
+    deps = [
+        DeploymentRecord(**json.loads(l))
+        for l in (tmp_path / "deployments.jsonl").read_text().splitlines()
+    ]
 
-    win = [e for e in events if e["zone"] == "shop.test" and "2026-01-08T05:00:00Z" <= e["ts"] < "2026-01-08T05:10:00Z"]
+    win = [
+        e
+        for e in events
+        if e["zone"] == "shop.test" and "2026-01-08T05:00:00Z" <= e["ts"] < "2026-01-08T05:10:00Z"
+    ]
     errors = sum(1 for e in win if e["status"] >= 400)
     assert (len(win), errors) == (69, 55)
 
@@ -483,20 +581,42 @@ def test_phase4_lesson11_tiered_investigation_with_deployment_context(tmp_path: 
     hist = [e for e in events if e["zone"] == "shop.test" and e["ts"] < "2026-01-08T00:00:00Z"]
     replay_res = replay_rule(
         broad,
+        case=replace(CASE, start=DAY8 + timedelta(hours=5), end=DAY8 + timedelta(hours=5, minutes=10)),
         suspicious_events=[e for e in win if e["status"] >= 400],
         benign_now_events=[e for e in win if e["status"] < 400],
         historical_events=hist,
-        coverage=_seven_day_coverage("shop.test"),
+        coverage=build_history_coverage(
+            zone="shop.test",
+            start_ts=START,
+            end_ts=DAY8,
+            window_counts={t: c[0] for (_, t), c in bucket_events(hist).items()},
+        ),
     )
-    assert replay_res.recommended is False
+    assert replay_res.reasons == ("MATCHES_BENIGN_NOW", "HISTORICAL_IMPACT_TOO_HIGH")
+    assert (replay_res.benign_now_hits, replay_res.prior_hits, replay_res.prior_total) == (
+        8,
+        8906,
+        20128,
+    )
+    quiet = investigate_window(
+        detector_decision=evaluate_window(20, 20, 1),
+        decision_ts="2026-01-08T05:10:00Z",
+        replay=replace(replay_res, requests=20, errors=1),
+        deployments=[replace(deps[0], ts="2026-01-08T05:11:00Z")],
+    )
+    assert not quiet.anomaly_visible and not quiet.plausible_causes
 
     rep_without = investigate_window(
-        zone="shop.test", window_requests=69, window_errors=55,
-        decision_ts="2026-01-08T05:10:00Z", replay=replay_res, deployments=(),
+        detector_decision=evaluate_window(16, len(win), errors),
+        decision_ts="2026-01-08T05:10:00Z",
+        replay=replay_res,
+        deployments=(),
     )
     rep_with = investigate_window(
-        zone="shop.test", window_requests=69, window_errors=55,
-        decision_ts="2026-01-08T05:10:00Z", replay=replay_res, deployments=deps,
+        detector_decision=evaluate_window(16, len(win), errors),
+        decision_ts="2026-01-08T05:10:00Z",
+        replay=replay_res,
+        deployments=deps,
     )
     assert rep_without.anomaly_visible is True and rep_with.anomaly_visible is True
     assert rep_without.rule_recommended is False and rep_with.rule_recommended is False
