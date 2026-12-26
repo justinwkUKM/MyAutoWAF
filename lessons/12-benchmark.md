@@ -6,6 +6,12 @@ Advanced · optional local track · [MyAutoWAF learning project](../README.md)
 
 ![Four configurations share one review budget. Selection freezes before the test week.](../assets/anim-12-benchmark.svg)
 
+## What you need
+
+- Python 3.12+ and Git (no Docker, database, or live model required)
+- Access to the `solutions` branch for the separate reference checkout (`../MyAutoWAF-advanced`)
+- Save your scorecard in `practice/lesson-12/` and keep `generated/benchmark/scorecard.json` for Lesson 13
+
 ## Step 1 · Predict which cases reach the reviewer
 
 The shop can investigate three cases a day across both sites. A broken release arrives before a sustained anomaly. Predict what happens if the reviewer always opens the earliest cases first.

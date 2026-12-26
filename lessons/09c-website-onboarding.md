@@ -242,4 +242,4 @@ The lab limits access to learners. For a real public service, design the visitor
 
 ---
 
-Previous · [9B. Independent cloud deployment](09b-independent-cloud.md)  |  [Course overview](../README.md)  |  Advanced local track · [10. Connect incidents across time](10-incident-links.md)
+Previous · [9B. Independent cloud deployment](09b-independent-cloud.md)  |  [Course map](../README.md#follow-the-course)
