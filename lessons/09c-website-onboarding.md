@@ -179,7 +179,7 @@ Open the test domain in your browser using HTTPS. Sign in as the approved learne
 
 ## Step 6 · Rehearse rollback and clean up
 
-For a bad rule, run `set_waf_mode alert` from 9B. For a bad origin change, restore the known-good `ORIGIN_URL`. Keep DNS pointing to a protected entrance during either repair.
+For a bad rule, run `set_waf_mode alert` from 9B. For a candidate shadow rule, verify `X-WAF-Shadow` stays separate from `X-WAF-Decision` and clear it with `--update-env-vars="WAF_SHADOW_RULE="`. For a bad origin change, restore the known-good `ORIGIN_URL`. Keep DNS pointing to a protected entrance during either repair.
 
 When retiring this lab, remove only the test DNS record or restore its previous protected destination. Wait for its old TTL to pass and verify the lab IP is no longer advertised before releasing it. Save evidence first. Remove the resources you created in dependency order.
 

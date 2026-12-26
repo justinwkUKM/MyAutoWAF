@@ -70,6 +70,41 @@ def test_expected_scenarios_present(tmp_path: Path) -> None:
     assert set(manifest["zones"].keys()) == {"docs.test", "shop.test"}
 
 
+def test_broken_deploy_full_window_counts(tmp_path: Path) -> None:
+    """Lesson 11 regression check: full 05:00-05:10 UTC shop.test window with seed 42."""
+    from collections import Counter
+
+    generate_dataset(days=8, seed=42, out_dir=tmp_path)
+    events = [json.loads(line) for line in (tmp_path / "events.jsonl").read_text().splitlines()]
+    window = [
+        e
+        for e in events
+        if e["zone"] == "shop.test"
+        and "2026-01-08T05:00:00Z" <= e["ts"] < "2026-01-08T05:10:00Z"
+    ]
+    counts = Counter(e["status"] for e in window)
+    errors = sum(1 for e in window if e["status"] >= 400)
+
+    assert len(window) == 69
+    assert errors == 55
+    assert counts[500] == 28
+    assert counts[404] == 27
+    assert counts[200] == 14
+
+
+def test_deployments_jsonl_separate_from_labels(tmp_path: Path) -> None:
+    manifest = generate_dataset(days=8, seed=42, out_dir=tmp_path)
+    dep_file = tmp_path / "deployments.jsonl"
+    assert dep_file.exists()
+    records = [json.loads(line) for line in dep_file.read_text().splitlines()]
+    assert len(records) == manifest["deployment_records"] >= 2
+
+    shop_releases = [r for r in records if r["zone"] == "shop.test" and r["event_type"] == "deployment"]
+    assert any(r["ts"] == "2026-01-08T04:58:00Z" and r["route"] == "/products/{id}" for r in shop_releases)
+    for rec in records:
+        assert FORBIDDEN_KEYS.isdisjoint(rec.keys())
+
+
 def test_chronological_splits_have_both_classes(tmp_path: Path) -> None:
     generate_dataset(days=21, seed=42, out_dir=tmp_path)
     classes = [set(), set(), set()]

@@ -87,6 +87,17 @@ flowchart LR
 | [9B. Independent cloud deployment](lessons/09b-independent-cloud.md) | Advanced | Deploy the website first, then MyAutoWAF as a separate Cloud Run service with Cloud SQL for PostgreSQL. |
 | [9C. Website onboarding](lessons/09c-website-onboarding.md) | Advanced | Connect an existing shop through DNS and HTTPS, restrict direct access and rehearse rollback. |
 
+### Optional advanced local track (no cloud account required)
+
+You can enter Lessons 10–13 right after Lesson 8 using only Python and the local synthetic generator:
+
+| Stage | Level | What you’ll do |
+| --- | --- | --- |
+| [10. Connect incidents across time](lessons/10-incident-links.md) | Advanced | Link related incidents with expiring, corroborated records that survive restarts. |
+| [11. Tiered investigation and shadow policies](lessons/11-tiered-investigation.md) | Advanced | Inspect the full `05:00–05:10` window (`55/69` errors) with deployment context and shadow checks. |
+| [12. Benchmark four WAF configurations](lessons/12-benchmark.md) | Advanced | Compare stateless, stateful, ranking and AI review on recall, latency (`p50`/`p95`/`p99`) and workload. |
+| [13. End-to-end case capstone](lessons/13-capstone.md) | Advanced | Assemble one auditable case file and verify offline + restart invariance. |
+
 **First session** — New to WAFs? Start with the ten-minute [Lesson 0 primer](lessons/00-stateless-waf.md). Otherwise start with [lesson 1](lessons/01-events.md), stop after finding event 1 if you want a short session, and continue with the design exercises and the import receipt when you’re ready.
 
 ## See MyAutoWAF in action
@@ -107,4 +118,4 @@ In [9B](lessons/09b-independent-cloud.md), the website is already running when y
 
 The pace is yours. Budget roughly 6–10 days for the build assignments if you already know Python and SQL. Give yourself more time if either is new.
 
-The project draws on Cloudflare’s [*Introducing Autonomous WAF: The attack is in the pattern*](https://blog.cloudflare.com/autonomous-waf/) (December 22, 2026). The examples, thresholds and test data are specific to this lab. The article does not provide Cloudflare’s private training data or models.
+The project draws on Cloudflare’s [*Introducing Autonomous WAF: The attack is in the pattern*](https://blog.cloudflare.com/autonomous-waf/) (December 22, 2026) and [DeepMind’s security oversight paper](https://deepmind.google/documents/63/SecurityOversightAgent.pdf) (sections 3, 5, 6 and 9). The examples, thresholds and test data are specific to this lab. The articles do not provide private training data or models.
