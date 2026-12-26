@@ -8,10 +8,10 @@ Advanced · optional local track · [MyAutoWAF learning project](../README.md)
 
 ## What you need
 
-- The Lesson 12 `solutions` reference checkout (`../MyAutoWAF-advanced`) with `generated/benchmark/scorecard.json`
-- Your notes from `practice/lesson-10/incident-links.md`, `practice/lesson-11/investigation.md`, and `practice/lesson-12/benchmark.md`
+- The Lesson 12 `solutions` reference checkout (`../MyAutoWAF-advanced`) with `generated/benchmark/scorecard.json` already inside it
+- Your notes from Lessons 10–12: because `practice/` is gitignored, read them from your original checkout (for example, `../MyAutoWAF/practice/lesson-10/incident-links.md`, `../MyAutoWAF/practice/lesson-11/investigation.md`, and `../MyAutoWAF/practice/lesson-12/benchmark.md`) or copy them into the reference checkout
 - Python 3.12+ (Step 1 regenerates the 8-day `seed=42` fixture fresh inside `generated/` — no Docker or live model required)
-- Save your final case file in `practice/lesson-13/`
+- Save your final case file in `../MyAutoWAF/practice/lesson-13/capstone.md` (keeping all your notes together in the original checkout)
 
 ## Step 1 · Identify the linked case
 
@@ -52,7 +52,7 @@ Open `generated/withheld.json`. The site-wide rule also matches all 69 other cur
 
 ## Step 4 · Submit one auditable case file
 
-Save `practice/lesson-13/capstone.md` with your selected configuration, incident timeline, link evidence, release context, both replay decisions and the two restart outcomes. Include the reviewer submission ID and one sentence explaining why the earlier incident could not have used the later link.
+Save `../MyAutoWAF/practice/lesson-13/capstone.md` (or `practice/lesson-13/capstone.md` if you copied your notes into the reference checkout) with your selected configuration, incident timeline, link evidence, release context, both replay decisions and the two restart outcomes. Include the reviewer submission ID and one sentence explaining why the earlier incident could not have used the later link.
 
 **Self-check.** If a history receipt disappeared, which step should prevent activation? How would you distinguish a retired rule from one that never ran? Check the replay reasons and saved simulation log.
 

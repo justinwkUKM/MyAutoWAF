@@ -10,7 +10,7 @@ Advanced · optional local track · [MyAutoWAF learning project](../README.md)
 
 - Python 3.12+ and Git (no Docker, database, or live model required)
 - Access to the `solutions` branch for the separate reference checkout (`../MyAutoWAF-advanced`)
-- Save your scorecard in `practice/lesson-12/` and keep `generated/benchmark/scorecard.json` for Lesson 13
+- Because `practice/` is gitignored, your Lesson 10–11 notes stay in your original `MyAutoWAF` checkout; keep `generated/benchmark/scorecard.json` inside the reference checkout for Lesson 13 and save your Lesson 12 scorecard in `../MyAutoWAF/practice/lesson-12/` (or copy your notes into the reference checkout)
 
 ## Step 1 · Predict which cases reach the reviewer
 

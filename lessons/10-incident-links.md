@@ -8,13 +8,13 @@ Advanced · optional local track · [MyAutoWAF learning project](../README.md)
 
 The corner shop’s security desk caps every incident folder at 30 minutes so no single file grows forever. When a noisy 40-minute disruption spills into a second folder, the guard paper-clips a dated **cross-reference note** between Folder 1 and Folder 2 listing the shared clues—and sets an expiry date on the clip so old guesses never linger. A shared jacket color alone (one fingerprint) is never enough to staple two folders together.
 
-**Cross-incident links** preserve original incident boundaries while recording an explainable, expiring relationship (`incident_links`) in PostgreSQL—requiring the same zone, corroboration beyond a shared fingerprint, and survival across restarts.
+In a full deployment, **cross-incident links** preserve original incident boundaries while recording an explainable, expiring relationship (`incident_links`) in PostgreSQL—requiring the same zone, corroboration beyond a shared fingerprint, and survival across restarts. In this lesson you first run a **Python JSON persistence model**, then optionally verify real PostgreSQL restart persistence using the Lesson 9A stack.
 
 ```mermaid
 flowchart LR
     I1["Incident 1 (10:00–10:30)"] --> C{"Same zone + corroborated + unexpired?"}
     I2["Incident 2 (10:30–10:40)"] --> C
-    C -- "Yes" --> L["Expiring link (persisted across restart)"]
+    C -- "Yes" --> L["Expiring link (JSON model · optional PostgreSQL check)"]
     C -- "No" --> N["Keep separate (no active link)"]
 ```
 
