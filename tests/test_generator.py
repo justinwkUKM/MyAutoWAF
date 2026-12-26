@@ -33,6 +33,7 @@ def test_deterministic_generation(tmp_path: Path) -> None:
     m2 = generate_dataset(days=2, seed=7, out_dir=d2)
 
     assert m1 == m2
+    assert (d1 / "windows.jsonl").read_bytes() == (d2 / "windows.jsonl").read_bytes()
     assert (d1 / "events.jsonl").read_bytes() == (d2 / "events.jsonl").read_bytes()
     assert (d1 / "labels.jsonl").read_bytes() == (d2 / "labels.jsonl").read_bytes()
 
@@ -90,6 +91,10 @@ def test_broken_deploy_full_window_counts(tmp_path: Path) -> None:
     assert counts[500] == 28
     assert counts[404] == 27
     assert counts[200] == 14
+    receipts = [json.loads(line) for line in (tmp_path / "windows.jsonl").read_text().splitlines()]
+    assert len(receipts) == 8 * 144 * 2
+    assert {"zone": "shop.test", "start": "2026-01-08T05:00:00+00:00", "count": 69} in receipts
+    assert sum(e["route"] == "/products/{id}" and e["status"] == 200 for e in window) == 8
 
 
 def test_deployments_jsonl_separate_from_labels(tmp_path: Path) -> None:

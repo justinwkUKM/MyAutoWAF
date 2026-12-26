@@ -120,7 +120,7 @@ Create `practice/lesson-08/simulation.md` containing:
 <summary>Second-pass build spec & PostgreSQL scaling notes (optional)</summary>
 
 ### Offline simulator build
-1. Keep alert-only mode as the default. In review mode, let a human activate an approved condition against replayed events.
+1. Keep alert-only mode as the default. Pass the policy decision to the simulator. Only an approval for the exact zone, incident, evidence version, rule conditions and replay counts can activate a rule. Use the rule identity from that decision.
 2. In automatic simulation mode, assign each qualifying rule a `zone`, `start_time`, and `expiry_time`, enforce a per-zone active cap, and add a persistent global stop switch.
 3. Log activation, changes, expiry, and rollback in PostgreSQL without ever modifying the original `http_logs` rows.
 

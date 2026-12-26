@@ -25,16 +25,19 @@ flowchart LR
 
 ---
 
-## Step 1 · Predict the four link cases
+![The fourth window starts a second incident. Corroboration creates a temporary link.](../assets/anim-10-links.svg)
+
+## Step 1 · Predict the link cases
 
 In `scripts/generate_traffic.py`, the `route_scan` scenario runs across **four consecutive 10-minute windows** (`10:00`, `10:10`, `10:20`, `10:30` UTC) on `shop.test` with a mid-campaign JA4 pivot. Under Lesson 3’s 3-window cap, it splits into **two incidents**: `inc-1` (`10:00–10:30`) and `inc-2` (`10:30–10:40`).
 
-Before running the code, predict whether an active link should exist in each of these five cases:
+Before running the code, predict whether an active link should exist in each of these six cases:
 1. Same zone (`shop.test`), corroborated (`≥ 2` shared anomalous routes + same dominant `4xx` class), checked before expiry.
 2. Same link reloaded **after a process restart** (still before expiry).
 3. Same clues, but `inc-2` is on a **different zone** (`docs.test`).
 4. Same zone, **only a shared JA4 fingerprint** (zero corroborated route/error overlap).
-5. Valid link checked **after its expiry timestamp**.
+5. Valid link checked **at its expiry timestamp**.
+6. The same record queried **one second before creation**.
 
 ---
 
@@ -46,10 +49,10 @@ import json
 from datetime import datetime, timedelta, timezone
 
 def make_link(a, b, *, now, ttl_hours=6):
-    if a["zone"] != b["zone"]:
+    if a["zone"] != b["zone"] or a["id"] == b["id"]:
         return None
-    shared_routes = set(a["anomalous_routes"]) & set(b["anomalous_routes"])
-    same_err = a["dominant_error"] == b["dominant_error"]
+    shared_routes = (set(a["anomalous_routes"]) & set(b["anomalous_routes"])) - {"/unmatched"}
+    same_err = a["dominant_error"] is not None and a["dominant_error"] == b["dominant_error"]
     # Corroboration required beyond a shared fingerprint alone
     if len(shared_routes) < 2 or not same_err:
         return None
@@ -65,7 +68,8 @@ def make_link(a, b, *, now, ttl_hours=6):
     }
 
 def is_active(link, at_ts):
-    return link is not None and at_ts < datetime.fromisoformat(link["expires_at"])
+    return (link is not None and datetime.fromisoformat(link["created_at"])
+            <= at_ts < datetime.fromisoformat(link["expires_at"]))
 
 t0 = datetime(2026, 1, 8, 10, 40, tzinfo=timezone.utc)
 inc1 = {"id": "inc-1", "zone": "shop.test", "ja4": "fp-a", "anomalous_routes": ["/search", "/products/{id}"], "dominant_error": "4xx"}
@@ -78,20 +82,35 @@ print("1. corroborated before expiry:", is_active(link, t0 + timedelta(hours=1))
 print("2. after restart:             ", is_active(persisted, t0 + timedelta(hours=2)))
 print("3. different zone:            ", make_link(inc1, {**inc2, "zone": "docs.test"}, now=t0) is not None)
 print("4. shared fingerprint only:   ", make_link(inc1, {**inc2, "ja4": "fp-a", "anomalous_routes": []}, now=t0) is not None)
-print("5. after expiry:              ", is_active(persisted, t0 + timedelta(hours=7)))
+print("5. at expiry:                 ", is_active(persisted, t0 + timedelta(hours=6)))
+print("6. before creation:           ", is_active(persisted, t0 - timedelta(seconds=1)))
 PY
 ```
 
-**Expected output:** `True`, `True`, `False`, `False`, `False`. Both original incident boundaries remain unchanged; only the corroborated same-zone link is active before expiry and survives restart.
+**Expected output** → `True`, `True`, `False`, `False`, `False`, `False`. Both original incident boundaries remain unchanged; only the corroborated same-zone link is active before expiry and survives restart.
 
 ---
+
+**Optional PostgreSQL check.** The Python exercise simulates a reload using JSON. To see a real database restart, use only your dedicated [Lesson 9A](09-deployment.md) stack. From the repository root with that stack running, run the following in a subshell. The [SQL exercise](../deployment/incident_links.sql) stores one dated link separately from proxy traffic.
+
+```bash
+(
+cd deployment || exit 1
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U lab -d demo < incident_links.sql
+docker compose restart db
+docker compose up -d --wait
+docker compose exec -T db psql -U lab -d demo -c "SELECT count(*) FROM incident_links WHERE zone='shop.test' AND first_id='inc-1' AND second_id='inc-2';"
+)
+```
+
+Expect one row after restart, even if you load the same exercise twice.
 
 ## Step 3 · Mini-project: save your incident link record
 
 Create `practice/lesson-10/incident-links.md` recording:
 1. The two incidents from the 4-window scenario (`inc-1`: 3 windows, `inc-2`: 1 window).
 2. The link record (`zone`, `source`, `supporting_observations`, `created_at`, `expires_at`, `reason`).
-3. Your observed results for all five checks (corroborated, restart, different zone, fingerprint-only, expired).
+3. Your observed results for all six checks (corroborated, restart, different zone, fingerprint-only, expired, before creation).
 
 Carry your linked incident pair into Lesson 13’s capstone case file.
 
@@ -108,11 +127,11 @@ Carry your linked incident pair into Lesson 13’s capstone case file.
 
 1. Keeping the 3-window cap preserves clean, comparable incident boundaries while links capture multi-window campaigns without mutating earlier incidents.
 2. Many unrelated clients (such as browsers or shared proxies) can share a TLS fingerprint; linking requires behavioral corroboration.
-3. Persisted links survive restarts while `now < expires_at`, and become inactive automatically once `expires_at` is reached.
+3. Persisted links survive restarts while `created_at <= now < expires_at`, and become inactive automatically once `expires_at` is reached.
 
 </details>
 
-- [ ] I verified all five link cases (corroborated, restart, different zone, fingerprint-only, expired).
+- [ ] I verified all six link cases (corroborated, restart, different zone, fingerprint-only, expired, before creation).
 - [ ] I saved my link record in `practice/lesson-10/incident-links.md`.
 
 ---

@@ -28,6 +28,8 @@ flowchart LR
 
 ---
 
+![A release changes the investigation context while the replay gate stays closed.](../assets/anim-11-context.svg)
+
 ## Step 1 · Generate the dataset and count the full `05:00–05:10 UTC` window
 
 Generate the deterministic 8-day dataset (`seed=42`) and inspect **every** `shop.test` request on `2026-01-08` from `05:00` inclusive to `05:10` exclusive UTC:
@@ -52,6 +54,10 @@ print(f"Total: {len(window)}, Errors: {errors}, Statuses: {dict(sorted(by_status
 deps = [json.loads(l) for l in Path("generated/deployments.jsonl").read_text().splitlines()]
 available = [d for d in deps if d["zone"] == "shop.test" and d["ts"] <= "2026-01-08T05:10:00Z"]
 print("Trusted release records available at decision time:", available)
+prior = [e for e in events if e["zone"] == "shop.test" and e["ts"] < "2026-01-08T00:00:00Z"]
+ordinary = [e for e in window if e["status"] < 400]
+for name, rows in [("ordinary now", ordinary), ("prior", prior)]:
+    print(name, sum(e["route"] == "/products/{id}" for e in rows), "of", len(rows))
 PY
 ```
 
@@ -66,7 +72,7 @@ PY
 
 Predict first: if a trusted deployment record appears 2 minutes before `55` errors on `/products/{id}`, should the anomaly disappear or should replay gates be waived?
 
-- **Without deployment context:** The anomaly triggers `REVIEW` (`55/69 = 79.7%` errors); cause is `unknown`. A broad rule on `/products/{id}` fails replay (hits the `14` ordinary requests now and thousands of prior requests) → **rule withheld, incident stays open**.
+- **Without deployment context:** Lesson 3 returns `REVIEW` because 69 requests exceed three times the median of 16 and `55/69 = 79.7%` are errors; cause is `unknown`. A broad rule on `/products/{id}` fails replay (matches **8 of 14** ordinary requests now and **8,906 of 20,128** prior requests) → **rule withheld, incident stays open**.
 - **With trusted deployment context (`rel-shop-d8` at `04:58 UTC`):** The anomaly **stays visible**, every replay gate **still applies** (rule remains withheld), and the reviewer now has a concrete, decision-time hypothesis to check first (*"Catalog product template rollout on `/products/{id}` 2 minutes prior"*).
 
 ---
@@ -84,7 +90,7 @@ Create `practice/lesson-11/investigation.md` containing:
 2. Side-by-side comparison of the investigation **without** vs. **with** `rel-shop-d8` (showing what changes and what stays locked).
 3. One sentence explaining why model calls stay off the HTTP request path and why a release record cannot waive a replay gate.
 
-Carry this decision-time deployment check into Lesson 13.
+Carry this decision-time deployment check into Lesson 13. Treat a release as a possible cause only within the 30 minutes before the incident. Older records can still appear in the timeline.
 
 ---
 

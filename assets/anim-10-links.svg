@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 370" width="1000" height="370" role="img" aria-labelledby="title desc">
+<title id="title">One pattern spans two incidents</title>
+<desc id="desc">Three windows form one incident and the fourth starts another. Two routes and matching errors support a link.</desc>
+<style>
+ text {font-family:system-ui,sans-serif}
+ .pulse {animation:emphasis 6s ease-in-out infinite}
+ @keyframes emphasis {0%,32%,100% {opacity:1} 12%,19% {opacity:.52}}
+ @media(prefers-reduced-motion:reduce) {.pulse {animation:none}}
+</style>
+<rect x="0" y="0" width="1000" height="370" rx="18" fill="#f9f5ed"/>
+<rect x="34" y="26" width="128" height="36" rx="7" fill="#1e2e44"/>
+<text x="98" y="50" text-anchor="middle" font-size="16" font-weight="750" fill="white">LESSON 10</text>
+<text x="184" y="52" text-anchor="start" font-size="26" font-weight="750" fill="#1e2e44">One pattern spans two incidents</text>
+<path d="M35 82 L965 82" stroke="#d8d3c8" stroke-linecap="round" stroke-width="2"/>
+<text x="370" y="127" text-anchor="middle" font-size="21" font-weight="700" fill="#10665d">Incident 1  ·  30 minutes</text>
+<text x="820" y="127" text-anchor="middle" font-size="20" font-weight="700" fill="#305995">Incident 2  ·  10 minutes</text>
+<g class="pulse" style="animation-delay:0.0s">
+<rect x="55" y="146" width="213" height="63" rx="12" fill="#d5eee6"/>
+<text x="161" y="186" text-anchor="middle" font-size="21" font-weight="700" fill="#10665d">10:00 – 10:10</text>
+</g>
+<g class="pulse" style="animation-delay:0.85s">
+<rect x="280" y="146" width="213" height="63" rx="12" fill="#d5eee6"/>
+<text x="386" y="186" text-anchor="middle" font-size="21" font-weight="700" fill="#10665d">10:10 – 10:20</text>
+</g>
+<g class="pulse" style="animation-delay:1.7s">
+<rect x="505" y="146" width="213" height="63" rx="12" fill="#d5eee6"/>
+<text x="611" y="186" text-anchor="middle" font-size="21" font-weight="700" fill="#10665d">10:20 – 10:30</text>
+</g>
+<g class="pulse" style="animation-delay:2.55s">
+<rect x="730" y="146" width="213" height="63" rx="12" fill="#dfeaf9"/>
+<text x="836" y="186" text-anchor="middle" font-size="21" font-weight="700" fill="#305995">10:30 – 10:40</text>
+</g>
+<g class="pulse" style="animation-delay:3.6s">
+<path d="M370 218 v28 Q370 255 379 255 H811 Q820 255 820 246 V218" stroke="#10665d" stroke-width="3" fill="none"/>
+<rect x="412" y="234" width="367" height="42" rx="12" fill="#1e2e44"/>
+<text x="595" y="261" text-anchor="middle" font-size="18" font-weight="650" fill="white">2 shared routes + 4xx errors</text>
+</g>
+<path d="M35 304 L965 304" stroke="#d8d3c8" stroke-linecap="round" stroke-width="2"/>
+<text x="500" y="343" text-anchor="middle" font-size="19" font-weight="600" fill="#1e2e44">The link exists from 10:40 until 16:40 UTC. Both incident boundaries stay intact.</text>
+</svg>

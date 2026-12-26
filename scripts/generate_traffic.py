@@ -86,6 +86,7 @@ def generate_dataset(days: int = 8, seed: int = 42, out_dir: Path | str = "gener
     label_counts: Counter[str] = Counter()
     zone_counts: Counter[str] = Counter()
     deployment_records: list[dict] = []
+    receipts: Counter[tuple[str, datetime]] = Counter()
 
     def write_event(
         ef,
@@ -131,6 +132,7 @@ def generate_dataset(days: int = 8, seed: int = 42, out_dir: Path | str = "gener
         lf.write(json.dumps(grade, separators=(",", ":")) + "\n")
         label_counts[label] += 1
         zone_counts[zone] += 1
+        receipts[zone, ts.replace(minute=ts.minute // 10 * 10, second=0)] += 1
 
     total_windows = days * 144  # 144 ten-minute windows per day
     incident_day = days - 1
@@ -336,6 +338,14 @@ def generate_dataset(days: int = 8, seed: int = 42, out_dir: Path | str = "gener
                         incident_id=f"mix-{tag}",
                         label="mix_shift",
                     )
+
+    # Write the collector's counts independently of the replay reader.
+    with (out_path / "windows.jsonl").open("w", encoding="utf-8") as wf:
+        for zone in sorted(next_id):
+            for w in range(total_windows):
+                start = START_TS + timedelta(minutes=10 * w)
+                row = {"zone": zone, "start": start.isoformat(), "count": receipts[zone, start]}
+                wf.write(json.dumps(row, separators=(",", ":")) + "\n")
 
     with deployments_file.open("w", encoding="utf-8") as df:
         for rec in deployment_records:

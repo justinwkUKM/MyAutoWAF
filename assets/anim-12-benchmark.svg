@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 370" width="1000" height="370" role="img" aria-labelledby="title desc">
+<title id="title">Four configurations, one review budget</title>
+<desc id="desc">Seed 42. Ranked review finds six of eight incidents. Scripted review ties it.</desc>
+<style>
+ text {font-family:system-ui,sans-serif}
+ .pulse {animation:emphasis 6s ease-in-out infinite}
+ @keyframes emphasis {0%,32%,100% {opacity:1} 12%,19% {opacity:.52}}
+ @media(prefers-reduced-motion:reduce) {.pulse {animation:none}}
+</style>
+<rect x="0" y="0" width="1000" height="370" rx="18" fill="#f9f5ed"/>
+<rect x="34" y="26" width="128" height="36" rx="7" fill="#1e2e44"/>
+<text x="98" y="50" text-anchor="middle" font-size="16" font-weight="750" fill="white">LESSON 12</text>
+<text x="184" y="52" text-anchor="start" font-size="26" font-weight="750" fill="#1e2e44">Four configurations, one review budget</text>
+<path d="M35 82 L965 82" stroke="#d8d3c8" stroke-linecap="round" stroke-width="2"/>
+<text x="318" y="115" text-anchor="start" font-size="16" font-weight="650" fill="#1e2e44">Incidents found in the test week</text>
+<text x="873" y="115" text-anchor="middle" font-size="16" font-weight="650" fill="#1e2e44">Reviews</text>
+<text x="56" y="151" text-anchor="start" font-size="18" font-weight="650" fill="#1e2e44">Stateless</text>
+<rect x="318" y="132" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="365" y="132" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="412" y="132" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="459" y="132" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="506" y="132" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="553" y="132" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="600" y="132" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="647" y="132" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<g class="pulse" style="animation-delay:0.0s">
+<rect x="318" y="132" width="42" height="22" rx="4" fill="#305995"/>
+<rect x="365" y="132" width="42" height="22" rx="4" fill="#305995"/>
+<rect x="412" y="132" width="42" height="22" rx="4" fill="#305995"/>
+<rect x="459" y="132" width="42" height="22" rx="4" fill="#305995"/>
+</g>
+<text x="749" y="150" text-anchor="middle" font-size="18" font-weight="700" fill="#1e2e44">4 / 8</text>
+<text x="873" y="150" text-anchor="middle" font-size="18" font-weight="650" fill="#1e2e44">4</text>
+<text x="56" y="191" text-anchor="start" font-size="18" font-weight="650" fill="#1e2e44">Stateful</text>
+<rect x="318" y="172" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="365" y="172" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="412" y="172" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="459" y="172" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="506" y="172" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="553" y="172" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="600" y="172" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="647" y="172" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<g class="pulse" style="animation-delay:1.25s">
+<rect x="318" y="172" width="42" height="22" rx="4" fill="#305995"/>
+<rect x="365" y="172" width="42" height="22" rx="4" fill="#305995"/>
+<rect x="412" y="172" width="42" height="22" rx="4" fill="#305995"/>
+<rect x="459" y="172" width="42" height="22" rx="4" fill="#305995"/>
+</g>
+<text x="749" y="190" text-anchor="middle" font-size="18" font-weight="700" fill="#1e2e44">4 / 8</text>
+<text x="873" y="190" text-anchor="middle" font-size="18" font-weight="650" fill="#1e2e44">6</text>
+<text x="56" y="231" text-anchor="start" font-size="18" font-weight="650" fill="#1e2e44">Stateful + ranking</text>
+<rect x="318" y="212" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="365" y="212" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="412" y="212" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="459" y="212" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="506" y="212" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="553" y="212" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="600" y="212" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="647" y="212" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<g class="pulse" style="animation-delay:2.5s">
+<rect x="318" y="212" width="42" height="22" rx="4" fill="#10665d"/>
+<rect x="365" y="212" width="42" height="22" rx="4" fill="#10665d"/>
+<rect x="412" y="212" width="42" height="22" rx="4" fill="#10665d"/>
+<rect x="459" y="212" width="42" height="22" rx="4" fill="#10665d"/>
+<rect x="506" y="212" width="42" height="22" rx="4" fill="#10665d"/>
+<rect x="553" y="212" width="42" height="22" rx="4" fill="#10665d"/>
+</g>
+<text x="749" y="230" text-anchor="middle" font-size="18" font-weight="700" fill="#1e2e44">6 / 8</text>
+<text x="873" y="230" text-anchor="middle" font-size="18" font-weight="650" fill="#1e2e44">6</text>
+<text x="56" y="271" text-anchor="start" font-size="18" font-weight="650" fill="#1e2e44">Ranking + AI review</text>
+<rect x="318" y="252" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="365" y="252" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="412" y="252" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="459" y="252" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="506" y="252" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="553" y="252" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="600" y="252" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<rect x="647" y="252" width="42" height="22" rx="4" fill="#e3dfd7"/>
+<g class="pulse" style="animation-delay:3.75s">
+<rect x="318" y="252" width="42" height="22" rx="4" fill="#305995"/>
+<rect x="365" y="252" width="42" height="22" rx="4" fill="#305995"/>
+<rect x="412" y="252" width="42" height="22" rx="4" fill="#305995"/>
+<rect x="459" y="252" width="42" height="22" rx="4" fill="#305995"/>
+<rect x="506" y="252" width="42" height="22" rx="4" fill="#305995"/>
+<rect x="553" y="252" width="42" height="22" rx="4" fill="#305995"/>
+</g>
+<text x="749" y="270" text-anchor="middle" font-size="18" font-weight="700" fill="#1e2e44">6 / 8</text>
+<text x="873" y="270" text-anchor="middle" font-size="18" font-weight="650" fill="#1e2e44">6</text>
+<path d="M35 304 L965 304" stroke="#d8d3c8" stroke-linecap="round" stroke-width="2"/>
+<text x="500" y="343" text-anchor="middle" font-size="19" font-weight="600" fill="#1e2e44">Select on days 8–14, then test on days 15–21. Each queue gets up to three reviews per day.</text>
+</svg>
