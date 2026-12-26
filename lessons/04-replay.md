@@ -94,7 +94,7 @@ docker compose exec -T db psql -v ON_ERROR_STOP=1 -U lab -d myautowaf < replay.s
 Our lab safety gate requires **both** exact historical impact (`≤ 0.01%`, or `prior_hits × 10000 <= prior_total`) **and** a proven seven-day coverage record for the zone and replay interval. Never assume history is complete by default:
 
 - Distinguish a **known empty window** (collector was healthy, zero traffic arrived) from **missing data** (an outage or gap).
-- Require **all seven days** to contain traffic and **zero missing windows** before any rule can qualify.
+- Use the seven full UTC days ending at midnight on the incident date. Check all **1,008 ten-minute receipts** against the actual event counts for that zone, with traffic on each day. A six-day interval from noon to noon touches seven calendar dates and still fails. Reject duplicate event IDs, wrong-zone rows and timestamps outside the interval.
 
 Run this quick Python check to see both rules in action:
 
@@ -108,13 +108,14 @@ for hits, total in [(1, 20160), (2, 20160), (3, 20160), (1, 9999)]:
 
 # 2. Coverage check: only 7 complete days with traffic and 0 missing windows qualify
 cases = [
-    ("7 complete days", dict(days_with_traffic=7, missing_windows=0, known=True)),
-    ("6 days only",     dict(days_with_traffic=6, missing_windows=0, known=True)),
-    ("missing gap",     dict(days_with_traffic=7, missing_windows=1, known=True)),
-    ("unknown coverage",dict(days_with_traffic=7, missing_windows=0, known=False)),
+    ("7 complete days", dict(hours=168, days_with_traffic=7, missing_windows=0, known=True)),
+    ("6 days only",     dict(hours=144, days_with_traffic=6, missing_windows=0, known=True)),
+    ("noon to noon",    dict(hours=144, days_with_traffic=7, missing_windows=0, known=True)),
+    ("missing gap",     dict(hours=168, days_with_traffic=7, missing_windows=1, known=True)),
+    ("unknown coverage",dict(hours=168, days_with_traffic=7, missing_windows=0, known=False)),
 ]
 for label, c in cases:
-    ok = c["known"] and c["missing_windows"] == 0 and c["days_with_traffic"] >= 7
+    ok = c["known"] and c["hours"] == 168 and c["missing_windows"] == 0 and c["days_with_traffic"] == 7
     print(f"coverage {label:16s} -> {'QUALIFIES' if ok else 'WITHHOLD (keep alert open)'}")
 PY
 ```

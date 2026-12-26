@@ -39,6 +39,7 @@ jobs:
               *sorted(Path("scripts").glob("*.md")),
               *sorted(Path("deployment").glob("*.md")),
               *sorted(Path("storefront").glob("*.md")),
+              *sorted(Path("solutions").rglob("*.md")),
           ]
           link_re = re.compile(r'\[[^\]]+\]\(([^)]+)\)')
           errors = []

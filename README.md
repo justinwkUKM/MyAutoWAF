@@ -89,7 +89,7 @@ flowchart LR
 
 ### Optional advanced local track (no cloud account required)
 
-You can enter Lessons 10–13 right after Lesson 8 using only Python and the local synthetic generator:
+Start after Lesson 8. Lessons 10–11 run on `main`. For Lessons 12–13, use the [separate reference checkout](lessons/12-benchmark.md) with Python 3.12+ and Git. The benchmark and capstone run locally without Docker or a model.
 
 | Stage | Level | What you’ll do |
 | --- | --- | --- |
@@ -112,7 +112,7 @@ In [9B](lessons/09b-independent-cloud.md), the website is already running when y
 - **Mini-projects.** Finish each lesson with a small piece of evidence. Your import receipt leads to a baseline worksheet, detector tests, a replay report, an incident file, a ranking scorecard, a review test set and a simulation log.
 - **Application build.** Treat the implementation assignments as a second pass. After stage 4, return to the importer and local proxy. Then build the remaining components in order. Keep simulated results separate from measurements.
 - **Data storage.** PostgreSQL is the primary database throughout. Keep traffic, detections, decisions and audit history there. The optional background workers come later.
-- **Synthetic traffic generator.** When you are ready for multi-attribute replay (stage 4) or multi-week ranking (stage 6), run [`scripts/generate_traffic.py`](scripts/generate_traffic.py) to create deterministic `events.jsonl` and separate `labels.jsonl` fixtures with promotions, broken deployments, verified crawlers, and labeled anomalies.
+- **Synthetic traffic generator.** When you are ready for multi-attribute replay (stage 4) or multi-week ranking (stage 6), run [`scripts/generate_traffic.py`](scripts/generate_traffic.py) to create deterministic events, window receipts, deployment records and separate grading labels with promotions, broken deployments, verified crawlers, and labeled anomalies.
 - **Reference implementations.** After attempting the exercises on your own, you can compare your work against the reference code and test suite on the [`solutions`](https://github.com/justinwkUKM/MyAutoWAF/tree/solutions) branch.
 - **Requirements.** For the hands-on lab starting in stage 1, you need Docker with Docker Compose, Python 3.12 or later, and OpenSSL.
 

@@ -32,12 +32,39 @@ def check(path, status, decision, total=None, shadow=None):
     conn.close()
     assert response.status == status, (path, response.status, body[:200])
     assert response.getheader("X-WAF-Decision") == decision, (path, response.headers)
-    if shadow is not None:
-        assert response.getheader("X-WAF-Shadow") == shadow, (path, response.headers)
+    assert response.getheader("X-WAF-Shadow") == shadow, (path, response.headers)
     if total is not None:
         assert response.getheader("X-WAF-Total") == str(total)
     if status == 403:
         assert decision.encode() in body
+    return (response.status, body, decision, response.getheader("X-WAF-Total"),
+            response.getheader("X-WAF-Errors"))
+
+
+def sql(query):
+    return compose("exec", "-T", "db", "psql", "-XAt", "-v", "ON_ERROR_STOP=1",
+                   "-U", "lab", "-d", "demo", "-c", query)
+
+
+def stock_sequence(shadow):
+    """Exercise the same 50% boundary with both shadow settings."""
+    compose("exec", "-T", "waf", "python", "history.py", "reset")
+    passed = "pass" if shadow else None
+    flagged = "would-block:missing_stock" if shadow else None
+    trace = [check(marker, 403, "stateless", shadow=passed)]
+    for i in range(1, 9):
+        trace.append(check("/demo/available", 200, "pass", i, passed))
+    for i in range(9, 17):
+        trace.append(check(missing, 404, "review" if i == 16 else "pass", i, flagged))
+    hold = sql("SELECT blocked_until, blocked_until - since = interval '20 seconds' FROM control")
+    assert hold.endswith("|t"), hold
+    for _ in range(2):
+        trace.append(check(missing, 403, "stateful", shadow=flagged))
+    trace.append(check("/unrelated", 404, "pass", shadow=passed))
+    trace.append(check(product, 200, "pass", shadow=passed))
+    assert sql("SELECT blocked_until, blocked_until - since = interval '20 seconds' FROM control") == hold
+    assert sql("SELECT count(*) FROM observations, control WHERE mode='enforce' AND observed_at=since") == "1"
+    return trace
 
 
 product = "/products/42"
@@ -65,18 +92,8 @@ if __name__ == "__main__":
             check(missing, 404, "pass")
 
         launch("enforce", "both")
-        compose("exec", "-T", "waf", "python", "history.py", "reset")
         port = int(compose("port", "waf", "8080").rsplit(":", 1)[1])
-        check(marker, 403, "stateless")
-        # Exact 50% boundary. Ordinary volume alone must not fire.
-        for i in range(1, 9):
-            check("/demo/available", 200, "pass", i)
-        for i in range(9, 16):
-            check(missing, 404, "pass", i)
-        check(missing, 404, "review", 16)
-        check(missing, 403, "stateful")
-        check("/unrelated", 404, "pass")
-        check(product, 200, "pass")
+        baseline = stock_sequence(False)
         compose("restart", "waf")
         compose("up", "-d", "--wait")
         port = int(compose("port", "waf", "8080").rsplit(":", 1)[1])
@@ -99,9 +116,20 @@ if __name__ == "__main__":
         # Shadow-mode isolation: shadow rule reports X-WAF-Shadow without changing
         # origin responses, enforcement decisions, window counts, or timers.
         launch("enforce", "both", shadow="missing_stock")
-        compose("exec", "-T", "waf", "python", "history.py", "reset")
         port = int(compose("port", "waf", "8080").rsplit(":", 1)[1])
-        check(product, 200, "pass", shadow="pass")
+        assert stock_sequence(True) == baseline
+        compose("exec", "-T", "waf", "python", "history.py", "stop")
+        check(missing, 404, "stopped", shadow="would-block:missing_stock")
+        lesson_sql = (FOLDER / "incident_links.sql").read_text()
+        sql(lesson_sql)
+        sql(lesson_sql)
+        compose("restart", "db")
+        compose("up", "-d", "--wait")
+        port = int(compose("port", "waf", "8080").rsplit(":", 1)[1])
+        assert sql("SELECT count(*) FROM incident_links") == "1"
+        assert sql("SELECT count(*) FROM incident_links WHERE created_at <= '2026-01-08 11:40+00' AND expires_at > '2026-01-08 11:40+00'") == "1"
+        check(missing, 404, "stopped", shadow="would-block:missing_stock")
+        compose("exec", "-T", "waf", "python", "history.py", "reset")
         check(missing, 404, "pass", total=1, shadow="would-block:missing_stock")
         compose("stop", "db")
         check(product, 200, "degraded", shadow="pass")
