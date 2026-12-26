@@ -1,8 +1,8 @@
-# 11. Tiered investigation and shadow policies
+# 11. Tiered investigation
 
 Advanced · optional local track · [MyAutoWAF learning project](../README.md)
 
-**Goal** — Separate fast inline request checks from background investigation, inspect the full `05:00–05:10 UTC` shop error burst (`55` errors in `69` requests) with and without a trusted release record, and verify shadow-policy isolation.
+**Goal** — Separate fast inline request checks from background investigation, and inspect the full `05:00–05:10 UTC` shop error burst (`55` errors in `69` requests) with and without a trusted release record. *(An optional deployment extension at the end checks shadow-policy isolation in Lesson 9A.)*
 
 ## Before you start · The big picture
 
@@ -77,13 +77,7 @@ Predict first: if a trusted deployment record appears 2 minutes before `55` erro
 
 ---
 
-## Step 3 · Shadow policy isolation (optional check in Lesson 9A)
-
-If you have Docker running from [Lesson 9A](09-deployment.md), test a candidate policy in **shadow mode** (`WAF_SHADOW_RULE=missing_stock`) and confirm `X-WAF-Shadow` records what the rule *would* have done without changing `X-WAF-Decision`, origin responses, active timers, or enforcement counts. In [9B](09b-independent-cloud.md) and [9C](09c-website-onboarding.md), clear `WAF_SHADOW_RULE=` to roll back.
-
----
-
-## Step 4 · Mini-project: save your tiered investigation comparison
+## Step 3 · Mini-project: save your tiered investigation comparison
 
 Create `practice/lesson-11/investigation.md` containing:
 1. The exact full-window counts (`69` total, `55` errors: `28 × 500`, `27 × 404`, `14 × 200`) and why label-only filtering distorts the denominator.
@@ -92,25 +86,33 @@ Create `practice/lesson-11/investigation.md` containing:
 
 Carry this decision-time deployment check into Lesson 13. Treat a release as a possible cause only within the 30 minutes before the incident. Older records can still appear in the timeline.
 
+> **Handoff to Lesson 12:** Lessons 10–11 run on `main`. Lesson 12 opens a separate `solutions` reference checkout (`../MyAutoWAF-advanced`) with `git worktree` so your notes in `practice/` stay untouched.
+
 ---
 
 ## Quick self-check (optional)
 
 1. Why did `05:00–05:10 UTC` contain `69` requests instead of `55`?
 2. Can a trusted deployment record automatically waive a failed replay gate?
-3. What must stay identical when a shadow policy is turned on vs. off?
+3. Why must background investigation and AI review stay off the HTTP request path?
 
 <details>
 <summary>Answers & explanations</summary>
 
 1. Because `14` ordinary `200` requests arrived in the same ten-minute window alongside the `55` error responses.
 2. **No.** Deployment context helps a human prioritize what to check, while every replay safety gate remains mandatory.
-3. Origin responses, enforced `X-WAF-Decision` outcomes, active rule timers, and enforcement counts must remain identical.
+3. Inline request handling must stay fast and deterministic; slow lookups or model timeouts must never block or alter origin responses.
 
 </details>
 
 - [ ] I reproduced `55` errors in `69` requests (`28 × 500`, `27 × 404`, `14 × 200`) and located `rel-shop-d8`.
 - [ ] I saved my comparison in `practice/lesson-11/investigation.md`.
+
+---
+
+## Optional deployment extension · Shadow policy isolation (requires Lesson 9A)
+
+This extension is independent of the core lesson above. If you have Docker running from [Lesson 9A](09-deployment.md), test a candidate policy in **shadow mode** (`WAF_SHADOW_RULE=missing_stock`) and confirm `X-WAF-Shadow` records what the rule *would* have done without changing `X-WAF-Decision`, origin responses, active timers, or enforcement counts. In [9B](09b-independent-cloud.md) and [9C](09c-website-onboarding.md), clear `WAF_SHADOW_RULE=` to roll back.
 
 ---
 

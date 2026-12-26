@@ -6,6 +6,13 @@ Advanced · optional local track · [MyAutoWAF learning project](../README.md)
 
 ![A linked incident goes through review. A narrow rule retires and a broad rule never starts.](../assets/anim-13-capstone.svg)
 
+## What you need
+
+- The Lesson 12 `solutions` reference checkout (`../MyAutoWAF-advanced`) with `generated/benchmark/scorecard.json`
+- Your notes from `practice/lesson-10/incident-links.md`, `practice/lesson-11/investigation.md`, and `practice/lesson-12/benchmark.md`
+- Python 3.12+ (Step 1 regenerates the 8-day `seed=42` fixture fresh inside `generated/` — no Docker or live model required)
+- Save your final case file in `practice/lesson-13/`
+
 ## Step 1 · Identify the linked case
 
 Stay in the [Lesson 12 reference checkout](12-benchmark.md) with `generated/benchmark/scorecard.json` available. Run the separate eight-day fixture used in Lesson 11. It has seven ordinary days of history. The repeated scenarios in the 21-day benchmark have different history, so replay can reach a different conclusion.

@@ -76,6 +76,14 @@ flowchart LR
 
 ## Follow the course
 
+**Course map** — Choose your path after the core stages; the deployment and advanced local tracks are independent optional paths:
+
+- **Optional primer:** Lesson 0
+- **Core path:** Lessons 1–8 (local, alert-only or simulated)
+- **After Lesson 8, choose either optional path:**
+  - **Deployment path:** `9A → 9B → 9C`
+  - **Advanced local path:** `10 → 11` (on `main`) → switch to the `solutions` reference checkout → `12 → 13`
+
 ### Core track (0–8 · local, alert-only or simulated)
 
 | Stage | Level | What you’ll do |
@@ -100,12 +108,12 @@ flowchart LR
 
 ### Optional advanced local track (10–13 · no cloud account required)
 
-Start after Lesson 8. Lessons 10–11 run on `main`. For Lessons 12–13, use the [separate reference checkout](lessons/12-benchmark.md) with Python 3.12+ and Git. The benchmark and capstone run locally without Docker or a model.
+Start after Lesson 8 without doing `9A–9C`. Lessons 10–11 run on `main`. Before Lesson 12, open a separate `solutions` reference checkout (`../MyAutoWAF-advanced`, shown in Lesson 12) with Python 3.12+ and Git. Carry forward your saved notes from `practice/lesson-10/` and `practice/lesson-11/` plus `generated/benchmark/scorecard.json` from Lesson 12; Lesson 13 regenerates the 8-day `seed=42` fixture fresh inside the reference checkout. The benchmark and capstone run locally without Docker or a model.
 
 | Stage | Level | What you’ll do |
 | --- | --- | --- |
-| [10. Connect incidents across time](lessons/10-incident-links.md) | Advanced | Link related incidents with expiring, corroborated records that survive restarts. |
-| [11. Tiered investigation and shadow policies](lessons/11-tiered-investigation.md) | Advanced | Inspect the full `05:00–05:10` window (`55/69` errors) with deployment context and shadow checks. |
+| [10. Connect incidents across time](lessons/10-incident-links.md) | Advanced | Model expiring, corroborated incident links in Python (plus optional 9A PostgreSQL check). |
+| [11. Tiered investigation](lessons/11-tiered-investigation.md) | Advanced | Inspect the full `05:00–05:10` window (`55/69` errors) with release context (plus optional 9A shadow extension). |
 | [12. Benchmark four WAF configurations](lessons/12-benchmark.md) | Advanced | Compare stateless, stateful, ranking and AI review on recall, latency (`p50`/`p95`/`p99`) and workload. |
 | [13. End-to-end case capstone](lessons/13-capstone.md) | Advanced | Assemble one auditable case file and verify offline + restart invariance. |
 

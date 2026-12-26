@@ -2,7 +2,7 @@
 
 Advanced · optional local track · [MyAutoWAF learning project](../README.md)
 
-**Goal** — Keep the 30-minute (3-window) incident cap intact while linking related incidents in the same zone using expiring, corroborated evidence links that survive restarts.
+**Goal** — Keep the 30-minute (3-window) incident cap intact while linking related incidents in the same zone using expiring, corroborated evidence links, modeled in Python JSON and optionally verified across a real PostgreSQL restart.
 
 ## Before you start · The big picture
 
@@ -41,7 +41,9 @@ Before running the code, predict whether an active link should exist in each of 
 
 ---
 
-## Step 2 · Run the expiring incident-link check in Python
+## Step 2 · Run the JSON persistence model in Python
+
+This Python exercise is a **persistence model**: it simulates a restart by serializing the link to JSON and loading it back. To verify **actual database restart persistence**, run the optional PostgreSQL check below against your Lesson 9A stack.
 
 ```bash
 python3 - <<'PY'
@@ -91,7 +93,7 @@ PY
 
 ---
 
-**Optional PostgreSQL check.** The Python exercise simulates a reload using JSON. To see a real database restart, use only your dedicated [Lesson 9A](09-deployment.md) stack. From the repository root with that stack running, run the following in a subshell. The [SQL exercise](../deployment/incident_links.sql) stores one dated link separately from proxy traffic.
+**Optional PostgreSQL restart check (requires Lesson 9A).** The Python step above models reload with JSON. To verify actual restart persistence in a real database, use only your dedicated [Lesson 9A](09-deployment.md) stack. From the repository root with that stack running, run the following in a subshell. The [SQL exercise](../deployment/incident_links.sql) stores one dated link separately from proxy traffic.
 
 ```bash
 (
@@ -136,4 +138,4 @@ Carry your linked incident pair into Lesson 13’s capstone case file.
 
 ---
 
-Previous · [8. Simulate a temporary rule](08-simulation.md)  |  [Course overview](../README.md)  |  Next · [11. Tiered investigation and shadow policies](11-tiered-investigation.md)
+Previous · [8. Simulate a temporary rule](08-simulation.md)  |  [Course overview](../README.md)  |  Next · [11. Tiered investigation](11-tiered-investigation.md)
