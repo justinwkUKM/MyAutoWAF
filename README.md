@@ -161,12 +161,9 @@ MyAutoWAF separates live teaching components, complete reference code, and offli
 
 The pace is yours. Budget roughly 6–10 days for the build assignments if you already know Python and SQL. Give yourself more time if either is new.
 
-## Project Lighthouse — Open Security Engineering Labs
+## Related lab and community
 
-MyAutoWAF is part of **Project Lighthouse**, a series of open-source, hands-on security engineering laboratories:
-
-- **MyAutoWAF** (this repository) — Perimeter traffic observation, stateful anomaly detection, historical rule replay, and safe WAF policy deployment.
-- **[MyAutoContain](https://github.com/justinwkUKM/MyAutoContain)** — The sequel covering internal workload compromise, lateral movement telemetry, and bounded automated containment.
+To explore what happens after a perimeter breach, try [MyAutoContain](https://github.com/justinwkUKM/MyAutoContain). It covers workload identity, lateral movement detection, and automated containment.
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for contribution guidelines and [`SECURITY.md`](SECURITY.md) for defensive scope and private vulnerability reporting.
 
