@@ -4,6 +4,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB.svg)](https://www.python.org/)
 
+*An open-source, hands-on laboratory for building, evaluating, and safely deploying stateful web application firewall policies.*
+
 Two websites each receive **120 requests in ten minutes**. One needs a closer look. Every decision in this course comes back to two questions: **How unusual is this traffic?** and **What would happen to ordinary visitors if we applied this rule?**
 
 In this learning project you’ll start with a small comparison and work up to a system that reviews traffic over time. A web application firewall (WAF) examines requests to a web application. *Stateful* means it remembers earlier activity. MyAutoWAF starts in alert-only mode. You’ll work with made-up traffic on your own computer, creating the lab and application files step by step as you go.
@@ -125,6 +127,16 @@ Start with [9A](lessons/09-deployment.md) to see a harmless marker and a burst o
 
 In [9B](lessons/09b-independent-cloud.md), the website is already running when you add the WAF. Change a WAF rule and prove the website revision stayed the same. In [9C](lessons/09c-website-onboarding.md), give that website a test domain and verify that visitors cannot skip the WAF. Both cloud lessons use your own Google sign-in and a billing-enabled sandbox. Only 9C requires a domain you control.
 
+## Scope & capability matrix
+
+MyAutoWAF separates live teaching components, complete reference code, and offline student exercises so you always know what is running for real versus simulated locally:
+
+| Track / Surface | Status | Where it lives | What it actually runs |
+| --- | --- | --- | --- |
+| **Live teaching proxy & demo storefront (`9A`, optional `9B–9C`)** | **Implemented live** (limited local demo scenario) | `deployment/`, `storefront/` on `main` | Docker Compose reverse-proxy WAF protecting the PostgreSQL-backed *Forma* storefront locally (plus optional Google Cloud Run + Cloud SQL deployment labs in `9B–9C`). Not a production edge WAF. |
+| **Reference engine, benchmark & capstone (`12–13`)** | **Reference implementation** | [`solutions` branch](https://github.com/justinwkUKM/MyAutoWAF/tree/solutions) | Complete pure-Python `myautowaf/` reference package, deterministic 21-day four-configuration benchmark, auditable capstone runner, and full acceptance suite. |
+| **Core lessons (`0–8`) & advanced modeling (`10–11`)** | **Simulated / Student assignment** | `lessons/`, `scripts/generate_traffic.py` on `main` | Offline alert-only exercises, PostgreSQL queries, deterministic synthetic traffic, replay gates, and second-pass build specs saved to your local `practice/` folder. |
+
 ## Repository map
 
 | Path / Branch | Purpose |
@@ -135,6 +147,7 @@ In [9B](lessons/09b-independent-cloud.md), the website is already running when y
 | [`storefront/`](storefront/README.md) | Standalone PostgreSQL-backed demo storefront (*Forma*) to connect behind the WAF in `9A`. |
 | [`tests/`](tests/test_generator.py) | Generator regression tests and isolated Docker Compose deployment checks. |
 | [`solutions` branch](https://github.com/justinwkUKM/MyAutoWAF/tree/solutions) | Pure-Python reference implementations (`myautowaf/`), walkthroughs, and full acceptance suite. |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) & [`SECURITY.md`](SECURITY.md) | Contribution workflow, branch conventions, defensive scope, and vulnerability reporting. |
 
 ## How the project grows
 
@@ -147,5 +160,14 @@ In [9B](lessons/09b-independent-cloud.md), the website is already running when y
 - **Requirements.** For the hands-on lab starting in stage 1, you need Docker with Docker Compose, Python 3.12 or later, and OpenSSL.
 
 The pace is yours. Budget roughly 6–10 days for the build assignments if you already know Python and SQL. Give yourself more time if either is new.
+
+## Project Lighthouse — Open Security Engineering Labs
+
+MyAutoWAF is part of **Project Lighthouse**, a series of open-source, hands-on security engineering laboratories:
+
+- **MyAutoWAF** (this repository) — Perimeter traffic observation, stateful anomaly detection, historical rule replay, and safe WAF policy deployment.
+- **[MyAutoContain](https://github.com/justinwkUKM/MyAutoContain)** — The sequel covering internal workload compromise, lateral movement telemetry, and bounded automated containment.
+
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for contribution guidelines and [`SECURITY.md`](SECURITY.md) for defensive scope and private vulnerability reporting.
 
 The project draws on Cloudflare’s [*Introducing Autonomous WAF: The attack is in the pattern*](https://blog.cloudflare.com/autonomous-waf/) (December 22, 2026) and [DeepMind’s security oversight paper](https://deepmind.google/documents/63/SecurityOversightAgent.pdf) (sections 3, 5, 6 and 9). The examples, thresholds and test data are specific to this lab. The articles do not provide private training data or models.

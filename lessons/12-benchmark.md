@@ -19,7 +19,9 @@ The shop can investigate three cases a day across both sites. A broken release a
 1. **Stateless** flags requests to the synthetic `/unmatched` route.
 2. **Stateful** uses the Lesson 3 volume and error checks, then queues incidents chronologically.
 3. **Stateful + ranking** prioritizes incidents by the largest number of errors from one network. This is a transparent heuristic.
-4. **Ranking + AI review** adds scripted reviewer votes and checks citations off the request path. No live model is needed.
+4. **Ranking + AI review** adds scripted reviewer votes and checks citations off the request path on the exact same ranked alert queue produced by **Stateful + ranking**. No live model is needed.
+
+> **Scope note:** In the current `solutions` benchmark, scripted AI reviewer votes evaluate **explanation verification and workflow cost** on the exact same ranked alert queue — they **cannot influence incident or campaign recall**. Measuring whether AI improves detection recall would require a redesigned experiment where reviewer decisions alter queue selection or rule eligibility.
 
 All four use the same incident cap, review budget and replay gates. Detection sees only telemetry. The grader uses the separate labels to count missed cases.
 
@@ -50,7 +52,7 @@ Open `generated/benchmark/scorecard.json`. Look at `selected` first, then `test.
 | Stateful + ranking | 6/8 | 6/6 | 0 | 6 |
 | Ranking + AI review | 6/8 | 6/6 | 0 | 6 |
 
-The four-window pattern contributes two incidents to one campaign. Finding one part earns campaign credit while the other part can still be missed. The ranked queue finds every campaign and misses two incidents. The scripted review makes 18 calls with no recall gain, so validation selects `stateful+ranking`.
+The four-window pattern contributes two incidents to one campaign. Finding one part earns campaign credit while the other part can still be missed. The ranked queue finds every campaign and misses two incidents. In this benchmark design, `Ranking + AI review` matches `Stateful + ranking` on incident and campaign recall by construction: the scripted AI reviewer evaluates explanation verification and workflow cost (18 calls) on the exact same ranked alert queue and cannot alter recall, so validation selects `stateful+ranking`. Testing whether AI improves detection recall would require a redesigned experiment where reviewer decisions alter queue selection or rule eligibility.
 
 **Check the trade-off.** Compare `withheld` and `incident_hits`. All six ranked proposals fail replay in the test week because similar traffic already occurred in the history. A good alert can still have no safe rule. Require zero safety overrides and zero affected legitimate journeys for selection. A journey here means one synthetic client per site per day.
 
