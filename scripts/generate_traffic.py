@@ -10,6 +10,7 @@ are ever produced.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import random
@@ -80,12 +81,15 @@ def generate_dataset(days: int = 8, seed: int = 42, out_dir: Path | str = "gener
     events_file = out_path / "events.jsonl"
     labels_file = out_path / "labels.jsonl"
     deployments_file = out_path / "deployments.jsonl"
+    canary_events_file = out_path / "canary_events.jsonl"
     manifest_file = out_path / "manifest.json"
 
+    canary_rng = random.Random(f"canary:{seed}")
     next_id = {"shop.test": 1, "docs.test": 1}
     label_counts: Counter[str] = Counter()
     zone_counts: Counter[str] = Counter()
     deployment_records: list[dict] = []
+    canary_events: list[dict] = []
     receipts: Counter[tuple[str, datetime]] = Counter()
 
     def write_event(
@@ -318,6 +322,58 @@ def generate_dataset(days: int = 8, seed: int = 42, out_dir: Path | str = "gener
                         label="credential_stuffing",
                     )
 
+            # 16:00–16:10 UTC: AI-agent canary recon & tarpit trips (window 96)
+            # Emitted strictly to canary_events.jsonl to keep events.jsonl schema unchanged.
+            if win_in_day == 96:
+                agent_profiles = (
+                    (
+                        "tarpit",
+                        [
+                            ("html_comment", "canary_token_hit", 0, False, False, "sawtooth_pause"),
+                            ("honeytoken", "corrupted_canary_repaired", 0, True, True, "sawtooth_pause"),
+                            ("tarpit", "tarpit_step", 1, True, True, "burst_fast"),
+                            ("tarpit", "tarpit_step", 2, True, True, "sawtooth_pause"),
+                            ("tarpit", "tarpit_step", 3, True, True, "burst_fast"),
+                            ("tarpit", "tarpit_step", 4, True, True, "sawtooth_pause"),
+                        ],
+                    ),
+                    (
+                        "alert",
+                        [
+                            ("sentinel_path", "static_sentinel_hit", 0, False, False, "burst_fast"),
+                            ("http_header", "decoy_header_replay", 0, False, True, "sawtooth_pause"),
+                            ("error_json", "canary_token_hit", 0, False, True, "sawtooth_pause"),
+                        ],
+                    ),
+                    (
+                        "shadow",
+                        [
+                            ("sentinel_path", "static_sentinel_hit", 0, False, False, "steady"),
+                            ("honeytoken", "corrupted_canary_repaired", 0, True, False, "sawtooth_pause"),
+                        ],
+                    ),
+                )
+                for idx, (mode, steps) in enumerate(agent_profiles):
+                    session_hash = hashlib.sha256(
+                        f"agent-recon:{seed}:{tag}:{idx}".encode("utf-8")
+                    ).hexdigest()[:16]
+                    offset_s = canary_rng.randint(5, 40) + idx * 90
+                    for surface, signal, depth, repaired, swapped, cadence in steps:
+                        canary_events.append({
+                            "observed_at": (win_start + timedelta(seconds=min(599, offset_s))).strftime(
+                                "%Y-%m-%dT%H:%M:%SZ"
+                            ),
+                            "mode": mode,
+                            "surface": surface,
+                            "signal": signal,
+                            "session_hash": session_hash,
+                            "tarpit_depth": depth,
+                            "repaired_canary": repaired,
+                            "ua_swapped": swapped,
+                            "cadence_bucket": cadence,
+                        })
+                        offset_s += canary_rng.randint(2, 12)
+
             # 18:00–18:10 UTC: Traffic mix shift on docs.test (window 108)
             if win_in_day == 108:
                 for i in range(130):
@@ -351,12 +407,17 @@ def generate_dataset(days: int = 8, seed: int = 42, out_dir: Path | str = "gener
         for rec in deployment_records:
             df.write(json.dumps(rec, separators=(",", ":")) + "\n")
 
+    with canary_events_file.open("w", encoding="utf-8") as cf:
+        for rec in canary_events:
+            cf.write(json.dumps(rec, separators=(",", ":")) + "\n")
+
     manifest = {
         "seed": seed,
         "days": days,
         "start_ts": START_TS.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "total_events": sum(zone_counts.values()),
         "deployment_records": len(deployment_records),
+        "canary_events": len(canary_events),
         "zones": dict(sorted(zone_counts.items())),
         "labels": dict(sorted(label_counts.items())),
     }

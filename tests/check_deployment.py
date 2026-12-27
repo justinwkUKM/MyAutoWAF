@@ -18,10 +18,20 @@ def compose(*args):
     ).strip()
 
 
-def launch(mode, layers, shadow=""):
-    ENV.update(WAF_MODE=mode, WAF_LAYERS=layers, WAF_SHADOW_RULE=shadow)
+def launch(mode, layers, shadow="", canary_mode="off", canary_secret="", canary_stealth=""):
+    ENV.update(
+        WAF_MODE=mode,
+        WAF_LAYERS=layers,
+        WAF_SHADOW_RULE=shadow,
+        WAF_CANARY_MODE=canary_mode,
+        WAF_CANARY_SECRET=canary_secret,
+        WAF_CANARY_STEALTH=canary_stealth,
+    )
     compose("up", "-d", "--wait", "--build")
-    print(f"Checking {mode} / {layers} / shadow={shadow or 'off'}", flush=True)
+    print(
+        f"Checking {mode} / {layers} / shadow={shadow or 'off'} / canary={canary_mode}",
+        flush=True,
+    )
 
 
 def check(path, status, decision, total=None, shadow=None):
@@ -131,9 +141,160 @@ if __name__ == "__main__":
         check(missing, 404, "stopped", shadow="would-block:missing_stock")
         compose("exec", "-T", "waf", "python", "history.py", "reset")
         check(missing, 404, "pass", total=1, shadow="would-block:missing_stock")
+
+        # Canary phases 1-3: shadow, alert, enforce, tarpit + stealth, stop-switch, worker --once
+        canary_secret = secrets.token_hex(16)
+        launch("enforce", "both", shadow="canary", canary_mode="off", canary_secret=canary_secret)
+        port = int(compose("port", "waf", "8080").rsplit(":", 1)[1])
+        check("/internal/v2/export", 404, "pass", shadow="canary")
+        assert int(sql("SELECT count(*) FROM canary_hits WHERE mode = 'shadow'")) >= 1
+
+        launch("enforce", "both", canary_mode="alert", canary_secret=canary_secret)
+        port = int(compose("port", "waf", "8080").rsplit(":", 1)[1])
+        hits_before = int(sql("SELECT count(*) FROM canary_hits"))
+        status, body, _, _, _ = check("/robots.txt", 200, "pass")
+        assert b"Disallow: /_canary/" in body
+        assert int(sql("SELECT count(*) FROM canary_hits")) == hits_before
+        _, home_body, _, _, _ = check("/", 200, "pass")
+        assert b"/_canary/" in home_body
+
+        launch("enforce", "both", canary_mode="enforce", canary_secret=canary_secret)
+        port = int(compose("port", "waf", "8080").rsplit(":", 1)[1])
+        check("/internal/v2/export", 403, "canary")
+        compose("exec", "-T", "waf", "python", "history.py", "stop")
+        check("/internal/v2/export", 404, "stopped")
+        compose("exec", "-T", "waf", "python", "history.py", "reset")
+
+        launch("enforce", "both", canary_mode="tarpit", canary_secret=canary_secret)
+        port = int(compose("port", "waf", "8080").rsplit(":", 1)[1])
+        minted = compose(
+            "exec", "-T", "waf", "python", "-c",
+            "import canaries; print(canaries.mint_token('checkdeploy'))"
+        )
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=8)
+        conn.request("GET", f"/_canary/{minted}")
+        resp = conn.getresponse()
+        resp.read()
+        conn.close()
+        assert resp.status == 200, resp.status
+        assert resp.getheader("X-Robots-Tag") == "noindex, nofollow"
+        assert resp.getheader("X-WAF-Decision") == "pass"
+        assert resp.getheader("X-WAF-Canary") is None
+        assert int(sql("SELECT count(*) FROM canary_sessions")) == 1
+        # Forged token must not create a session row
+        check("/_canary/forged.000000000000000000000000", 404, "pass")
+        assert int(sql("SELECT count(*) FROM canary_sessions")) == 1
+        # Offline Phase 3 worker --once smoke check (generates templates + triages session)
+        compose("exec", "-T", "waf", "python", "canary_worker.py", "--once")
+        assert int(sql("SELECT count(*) FROM canary_templates")) >= 1
+        assert int(sql("SELECT count(*) FROM canary_triage")) >= 1
+
+        # Verify documented least-privilege PostgreSQL GRANTs from deployment/google-cloud.md
+        # (waf_runtime + canary_worker) including initial insert, repeat upsert, concurrent upsert,
+        # record_canary_hit, and fetch_canary_template without permission denied.
+        gcp_doc = (FOLDER / "google-cloud.md").read_text(encoding="utf-8")
+        grants_sql = None
+        for block in gcp_doc.split("```sql\n")[1:]:
+            candidate = block.split("\n```", 1)[0]
+            if "CREATE ROLE waf_runtime" in candidate:
+                grants_sql = candidate
+                break
+        assert grants_sql is not None, "Could not locate waf_runtime GRANT block in google-cloud.md"
+        runtime_pw = secrets.token_hex(16)
+        worker_pw = secrets.token_hex(16)
+        sql(
+            grants_sql
+            + f"\nCREATE ROLE waf_runtime_test LOGIN PASSWORD '{runtime_pw}' IN ROLE waf_runtime;"
+            + f"\nCREATE ROLE canary_worker_test LOGIN PASSWORD '{worker_pw}' IN ROLE canary_worker;"
+        )
+        grant_check_script = """
+import concurrent.futures
+import os
+import psycopg
+import history
+
+sess = "0123456789abcdef0123456789abcdef"
+# 1. Basic gate + canary hit + initial & repeat upsert_canary_session under waf_runtime
+history.gate()
+history.record_canary_hit("tarpit", "canary_token_path", "canary_path", sess, 0)
+d1 = history.upsert_canary_session(
+    sess, tarpit_depth=0, increment_depth=True, repaired_canary=False, ua_hash="ua_one"
+)
+assert d1 == 1, d1
+d2 = history.upsert_canary_session(
+    sess, tarpit_depth=0, increment_depth=True, repaired_canary=True, ua_hash="ua_two"
+)
+assert d2 == 2, d2
+tpl = history.fetch_canary_template("/internal/v2/export")
+assert tpl is not None, "expected template readable by waf_runtime"
+
+# 2. Concurrent atomic upserts for a brand-new session_hash must never raise UniqueViolation
+conc_sess = "fedcba9876543210fedcba9876543210"
+with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+    futs = [
+        pool.submit(
+            history.upsert_canary_session,
+            conc_sess,
+            tarpit_depth=0,
+            increment_depth=True,
+            repaired_canary=(i == 0),
+            ua_hash=f"ua_{i % 2}",
+        )
+        for i in range(6)
+    ]
+    depths = [f.result() for f in futs]
+assert max(depths) == 6, depths
+
+# 3. Least-privilege negative checks: waf_runtime cannot flip control.stopped or write templates
+with history.connect() as db:
+    try:
+        db.execute("UPDATE control SET stopped = true")
+        raise AssertionError("waf_runtime must not be able to update control.stopped")
+    except psycopg.errors.InsufficientPrivilege:
+        db.rollback()
+    try:
+        db.execute("DELETE FROM canary_templates")
+        raise AssertionError("waf_runtime must not be able to modify canary_templates")
+    except psycopg.errors.InsufficientPrivilege:
+        db.rollback()
+print("waf_runtime least-privilege GRANT check passed.")
+"""
+        subprocess.run(
+            [
+                "docker", "compose", "-p", PROJECT, "exec", "-T",
+                "-e", "PGUSER=waf_runtime_test",
+                "-e", f"PGPASSWORD={runtime_pw}",
+                "waf", "python", "-",
+            ],
+            input=grant_check_script.encode("utf-8"),
+            cwd=FOLDER,
+            env=ENV,
+            check=True,
+        )
+        assert sql(
+            "SELECT hit_count, tarpit_depth, ua_swapped, repaired_canary "
+            "FROM canary_sessions WHERE session_hash = '0123456789abcdef0123456789abcdef'"
+        ) == "2|2|t|t"
+        assert sql(
+            "SELECT hit_count, tarpit_depth, ua_swapped, repaired_canary "
+            "FROM canary_sessions WHERE session_hash = 'fedcba9876543210fedcba9876543210'"
+        ) == "6|6|t|t"
+        # Verify canary_worker least-privilege role can run offline generation + triage
+        subprocess.run(
+            [
+                "docker", "compose", "-p", PROJECT, "exec", "-T",
+                "-e", "PGUSER=canary_worker_test",
+                "-e", f"PGPASSWORD={worker_pw}",
+                "waf", "python", "canary_worker.py", "--once",
+            ],
+            cwd=FOLDER,
+            env=ENV,
+            check=True,
+        )
+
         compose("stop", "db")
-        check(product, 200, "degraded", shadow="pass")
-        check(missing, 404, "degraded", shadow="would-block:missing_stock")
+        check(product, 200, "degraded")
+        check(missing, 404, "degraded")
         print("Deployment checks passed.")
     finally:
         compose("down", "--volumes", "--rmi", "local")

@@ -1,0 +1,16 @@
+# Opt-in Compose override enabling outbound/host LLM connectivity for canary-worker.
+#
+# By default, deployment/compose.yaml keeps canary-worker on the internal-only
+# `history` network (zero egress, DeterministicBackend). Use this override ONLY
+# when explicitly configuring CANARY_LLM_URL (e.g. local Ollama via
+# http://host.docker.internal:11434/v1 or an external OpenAI-compatible API):
+#
+#   docker compose -f compose.yaml -f compose.llm-egress.yaml --profile ai-canaries up -d
+#
+services:
+  canary-worker:
+    networks:
+      - history
+      - default
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

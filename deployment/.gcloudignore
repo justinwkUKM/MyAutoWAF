@@ -5,4 +5,7 @@
 !demo_site.py
 !history.py
 !waf_proxy.py
+!canaries.py
+!tarpit.py
+!canary_worker.py
 !shop.html

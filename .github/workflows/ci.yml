@@ -57,6 +57,33 @@ jobs:
           print(f"Checked {len(md_files)} Markdown files: all relative links valid.")
           PY
 
+  proxy-canary-tests:
+    name: Proxy Canary Integration Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install deployment and test dependencies
+        run: python -m pip install --upgrade -r deployment/requirements.txt pytest
+
+      - name: Run proxy canary tests (fail if any skipped)
+        run: |
+          PYTHONPATH=. pytest -v tests/test_proxy_canaries.py -rs --junitxml=proxy-junit.xml
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          root = ET.parse("proxy-junit.xml").getroot()
+          skipped = sum(int(suite.attrib.get("skipped", 0)) for suite in root.iter("testsuite"))
+          tests = sum(int(suite.attrib.get("tests", 0)) for suite in root.iter("testsuite"))
+          if tests == 0 or skipped > 0:
+              raise SystemExit(f"Proxy canary tests must run without skips (tests={tests}, skipped={skipped})")
+          print(f"Verified {tests} proxy canary tests ran with 0 skipped.")
+          PY
+
   deployment-checks:
     name: Deployment CI (Docker Compose)
     runs-on: ubuntu-latest

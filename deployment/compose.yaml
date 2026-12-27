@@ -32,6 +32,9 @@ services:
       WAF_MODE: ${WAF_MODE:-alert}
       WAF_LAYERS: ${WAF_LAYERS:-both}
       WAF_SHADOW_RULE: ${WAF_SHADOW_RULE:-}
+      WAF_CANARY_MODE: ${WAF_CANARY_MODE:-off}
+      WAF_CANARY_SECRET: ${WAF_CANARY_SECRET:-}
+      WAF_CANARY_STEALTH: ${WAF_CANARY_STEALTH:-}
       PGHOST: db
       PGDATABASE: demo
       PGUSER: lab
@@ -49,6 +52,29 @@ services:
       interval: 3s
       timeout: 2s
       retries: 15
+  canary-worker:
+    build: .
+    profiles: ["ai-canaries"]
+    entrypoint: ["python", "canary_worker.py"]
+    environment:
+      PGHOST: db
+      PGDATABASE: demo
+      PGUSER: lab
+      PGPASSWORD: ${LAB_DB_PASSWORD:?Create deployment/.env as shown in Lesson 9}
+      CANARY_WORKER_INTERVAL: ${CANARY_WORKER_INTERVAL:-60}
+      CANARY_TEMPLATE_TTL: ${CANARY_TEMPLATE_TTL:-3600}
+      CANARY_MAX_PER_HOUR: ${CANARY_MAX_PER_HOUR:-20}
+      CANARY_MAX_PER_DAY: ${CANARY_MAX_PER_DAY:-100}
+      CANARY_LLM_URL: ${CANARY_LLM_URL:-}
+      CANARY_LLM_MODEL: ${CANARY_LLM_MODEL:-}
+      CANARY_LLM_API_KEY: ${CANARY_LLM_API_KEY:-}
+    # Default: internal-only `history` network (zero outbound egress for deterministic safety).
+    # For opt-in host/external CANARY_LLM_URL connectivity, layer compose.llm-egress.yaml:
+    #   docker compose -f compose.yaml -f compose.llm-egress.yaml --profile ai-canaries up -d
+    networks: [history]
+    depends_on:
+      db:
+        condition: service_healthy
 networks:
   shop:
     internal: true

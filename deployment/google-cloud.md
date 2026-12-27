@@ -52,6 +52,20 @@ CREATE ROLE waf_runtime NOLOGIN;
 GRANT USAGE ON SCHEMA public TO waf_runtime;
 GRANT SELECT, INSERT, DELETE ON observations TO waf_runtime;
 GRANT SELECT, UPDATE (since, blocked_until) ON control TO waf_runtime;
+
+-- Least-privilege grants for optional canary telemetry & cached templates
+GRANT SELECT, INSERT, DELETE ON canary_hits TO waf_runtime;
+GRANT SELECT, INSERT, UPDATE, DELETE ON canary_sessions TO waf_runtime;
+GRANT USAGE, SELECT ON SEQUENCE canary_hits_id_seq TO waf_runtime;
+GRANT SELECT ON canary_templates TO waf_runtime;
+
+-- Optional offline/async canary worker role (never shared with the HTTP proxy)
+CREATE ROLE canary_worker NOLOGIN;
+GRANT USAGE ON SCHEMA public TO canary_worker;
+GRANT SELECT ON canary_hits, canary_sessions TO canary_worker;
+GRANT SELECT, INSERT, UPDATE, DELETE ON canary_templates TO canary_worker;
+GRANT INSERT, SELECT ON canary_triage TO canary_worker;
+GRANT USAGE, SELECT ON SEQUENCE canary_triage_id_seq TO canary_worker;
 ```
 
 3. Under **Cloud SQL → Users**, add a built-in PostgreSQL user named `lab`. Assign only the `waf_runtime` role, leaving `cloudsqlsuperuser` unselected. Use a new generated password. See [Cloud SQL user management](https://docs.cloud.google.com/sql/docs/postgres/create-manage-users).
@@ -63,6 +77,12 @@ gcloud secrets add-iam-policy-binding myautowaf-db --project="$PROJECT_ID" \
 ```
 
 **Check** — Run `SELECT stopped, blocked_until FROM control;` in Studio. Expect one row with `false` and `NULL`. The cloud database is independent of your local Compose volume.
+
+**Local `canary-worker` egress note** — In local Docker Compose ([compose.yaml](compose.yaml)), the optional `canary-worker` service stays on the internal-only `history` network by default (zero outbound egress, deterministic fallback). To opt in to host/external `CANARY_LLM_URL` connectivity (such as local Ollama or an OpenAI-compatible API), layer [compose.llm-egress.yaml](compose.llm-egress.yaml):
+
+```bash
+docker compose -f compose.yaml -f compose.llm-egress.yaml --profile ai-canaries up -d
+```
 
 **Checkpoint for the independent deployment** — [Continue to Lesson 9B](../lessons/09b-independent-cloud.md#step-2--deploy-the-shop-first). Stop here if you are following the main course.
 
