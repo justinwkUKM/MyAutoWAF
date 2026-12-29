@@ -100,13 +100,14 @@ flowchart LR
 | [7. Check an AI explanation](lessons/07-explanations.md) | Advanced | Reject explanations that invent evidence. |
 | [8. Simulate a temporary rule](lessons/08-simulation.md) | Advanced · optional | Test expiry, rollback and the stop switch offline. |
 
-### Optional deployment labs (9A–9C · live demo shop)
+### Optional deployment labs (9A–9D · live demo shop)
 
 | Stage | Level | What you’ll do |
 | --- | --- | --- |
 | [9A. Local deployment](lessons/09-deployment.md) | Moderate | Understand the reverse proxy using Docker Compose. |
 | [9B. Independent cloud deployment](lessons/09b-independent-cloud.md) | Advanced | Deploy the website first, then MyAutoWAF as a separate Cloud Run service with Cloud SQL for PostgreSQL. |
 | [9C. Website onboarding](lessons/09c-website-onboarding.md) | Advanced | Connect an existing shop through DNS and HTTPS, restrict direct access and rehearse rollback. |
+| [9D. Add a threat-intelligence feed](lessons/09d-threat-intelligence.md) | Advanced | Configure the IP feed, review shadow matches, verify proxy attribution and practice safe enforcement. |
 
 ### Optional advanced local track (10–13 · no cloud account required)
 
@@ -145,9 +146,9 @@ The local proxy can consume the [Agentic IoC Feed](https://ioc.waqasobeidy.com/)
 
 | Path / Branch | Purpose |
 | --- | --- |
-| [`lessons/`](lessons/00-stateless-waf.md) | All 16 step-by-step lessons (`0`, `1–8`, `9A–9C`, `10–13`). |
+| [`lessons/`](lessons/00-stateless-waf.md) | All 16 step-by-step lessons (`0`, `1–8`, `9A–9D`, `10–13`). |
 | [`scripts/`](scripts/README.md) | Deterministic synthetic traffic, deployment record, and label generator (`generate_traffic.py`). |
-| [`deployment/`](deployment/google-cloud.md) | Local Docker Compose and Google Cloud Run reverse-proxy WAF lab stack (`9A–9C`). |
+| [`deployment/`](deployment/google-cloud.md) | Local Docker Compose and Google Cloud Run reverse-proxy WAF lab stack (`9A–9D`). |
 | [`storefront/`](storefront/README.md) | Standalone PostgreSQL-backed demo storefront (*Forma*) to connect behind the WAF in `9A`. |
 | [`tests/`](tests/test_generator.py) | Generator regression tests and isolated Docker Compose deployment checks. |
 | [`solutions` branch](https://github.com/justinwkUKM/MyAutoWAF/tree/solutions) | Pure-Python reference implementations (`myautowaf/`), walkthroughs, and full acceptance suite. |
