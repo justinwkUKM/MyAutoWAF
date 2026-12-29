@@ -1,4 +1,4 @@
-# 9D. Add a threat-intelligence feed
+# 9A optional extension. Add a threat-intelligence feed
 
 This optional lesson extends 9A with a periodically refreshed list of high-confidence public IP indicators. You will configure the feed, observe matches in shadow mode, check client-IP attribution, then decide whether enforcement is appropriate. It uses the local Docker Compose stack and the PostgreSQL snapshot table. A provider API key is required for live feed retrieval. No cloud account is needed.
 
@@ -52,7 +52,7 @@ Keep `shadow` mode until you have verified attribution and reviewed matches for 
 
 ## Check your understanding
 
-Write answers in `practice/lesson-09d/feed-review.md`.
+Write answers in `practice/lesson-09a-ip-intel/feed-review.md`.
 
 1. Why is the direct socket peer safer than trusting an arbitrary `X-Forwarded-For` value?
 2. What happens when a feed refresh fails, and when does the saved snapshot stop matching?

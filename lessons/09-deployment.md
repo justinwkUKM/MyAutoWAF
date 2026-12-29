@@ -186,4 +186,6 @@ This lab buffers small requests and responses, opens a database connection for e
 
 ---
 
+Optional local extension · [Add a threat-intelligence feed](09a-threat-intelligence.md)
+
 Previous · [8. Simulate a temporary rule](08-simulation.md)  |  [Course overview](../README.md)  |  Next · [9B. Independent cloud deployment](09b-independent-cloud.md)
