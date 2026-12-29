@@ -202,3 +202,21 @@ if __name__ == "__main__":
         """, (sys.argv[1] == "stop",))
     print("Stopped. Both layers now pass through." if sys.argv[1] == "stop"
           else "Resumed with an empty window and no active rule.")
+
+
+def save_intel_snapshot(body: str, etag: str | None, fetched_at) -> None:
+    load_intel_snapshot()
+    """Persist the last fully validated threat-feed snapshot."""
+    with connect() as db:
+        db.execute("""
+            INSERT INTO intel_snapshot (id, body, etag, fetched_at)
+            VALUES (true, %s, %s, %s)
+            ON CONFLICT (id) DO UPDATE SET body = EXCLUDED.body,
+                etag = EXCLUDED.etag, fetched_at = EXCLUDED.fetched_at
+        """, (body, etag, fetched_at))
+
+
+def load_intel_snapshot():
+    with connect() as db:
+        db.execute("CREATE TABLE IF NOT EXISTS intel_snapshot (id boolean PRIMARY KEY CHECK (id), body text NOT NULL, etag text, fetched_at timestamptz NOT NULL)")
+        return db.execute("SELECT body, etag, fetched_at FROM intel_snapshot WHERE id = true").fetchone()

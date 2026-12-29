@@ -3,6 +3,7 @@
 !demo_site.py
 !waf_proxy.py
 !history.py
+!ip_intelligence.py
 !canaries.py
 !tarpit.py
 !canary_worker.py

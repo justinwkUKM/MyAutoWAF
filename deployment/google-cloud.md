@@ -1,5 +1,21 @@
 # Google Cloud setup for the deployment lessons
 
+## Optional threat-intelligence IP feed
+
+MyAutoWAF can periodically fetch the high-confidence bare-IP EDL from the Agentic IoC Feed. The feature is disabled by default. Begin in shadow mode and verify the client IP observed by the proxy before enabling enforcement.
+
+For local Compose, add these settings to the ignored `deployment/.env` file:
+
+```dotenv
+IOC_API_KEY=your_feed_api_key
+WAF_INTEL_ENABLED=true
+WAF_INTEL_MODE=shadow
+```
+
+Create an API key at [ioc.waqasobeidy.com](https://ioc.waqasobeidy.com/). The proxy refreshes the HTTPS feed every 30 minutes. It validates every entry, skips configured allowlist addresses, rejects oversized or unexpectedly changed snapshots, and retains the last good snapshot on fetch errors. Stale snapshots stop matching after 24 hours. To enforce matches, explicitly set `WAF_INTEL_MODE=enforce` after reviewing shadow logs. The default decision uses the direct socket peer. Forwarded client-IP headers are ignored until a trusted proxy configuration is provided.
+
+The worker calls the provider API with `X-API-Key`. Do not commit the key or put it in the image. The local demo listens only on localhost. The proxy uses the socket peer by default. Behind a trusted load balancer, set `WAF_INTEL_TRUSTED_PROXY_CIDRS` to the specific proxy CIDRs before relying on `X-Forwarded-For`. Never add broad internet ranges to this setting.
+
 Advanced · optional · [Back to the local lab](../lessons/09-deployment.md)
 
 **For Lessons [9B](../lessons/09b-independent-cloud.md) and [9C](../lessons/09c-website-onboarding.md)** — Complete Steps 1–3 once. Return to 9B at the checkpoint. These steps prepare your own project, database and runtime identity.

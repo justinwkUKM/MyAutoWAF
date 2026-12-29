@@ -1,7 +1,11 @@
 """A teaching reverse proxy for small HTTP requests and responses."""
 import asyncio
 import hashlib
+import ipaddress
+import logging
 import os
+import time
+from datetime import datetime, timezone
 
 import httpx
 import psycopg
@@ -11,7 +15,12 @@ from starlette.concurrency import run_in_threadpool
 
 import canaries
 import history
+import ip_intelligence
 import tarpit
+
+logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO").upper(),
+                    format='{"level":"%(levelname)s","logger":"%(name)s","message":"%(message)s"}')
+logger = logging.getLogger("myautowaf.intel")
 
 
 def _parse_stealth(raw: str, canary_mode: str) -> bool:
@@ -30,6 +39,26 @@ LAYERS = os.environ.get("WAF_LAYERS", "both")
 SHADOW_RULE = os.environ.get("WAF_SHADOW_RULE", "").strip()
 CANARY_MODE = os.environ.get("WAF_CANARY_MODE", "off").strip().lower()
 CANARY_STEALTH = _parse_stealth(os.environ.get("WAF_CANARY_STEALTH", ""), CANARY_MODE)
+INTEL_ENABLED = os.getenv("WAF_INTEL_ENABLED", "false").lower() in ("1", "true", "yes")
+INTEL_MODE = os.getenv("WAF_INTEL_MODE", "shadow").lower()
+INTEL_URL = os.getenv(
+    "WAF_INTEL_URL",
+    "https://ioc.waqasobeidy.com/api/v1/lists/high_ips.txt?format=edl_bare",
+)
+INTEL_API_KEY = os.getenv("IOC_API_KEY", "")
+INTEL_REFRESH_SECONDS = max(60, int(os.getenv("WAF_INTEL_REFRESH_SECONDS", "1800")))
+INTEL_MAX_STALE_SECONDS = max(60, int(os.getenv("WAF_INTEL_MAX_STALE_SECONDS", "86400")))
+INTEL_MAX_ENTRIES = max(1, int(os.getenv("WAF_INTEL_MAX_ENTRIES", "50000")))
+INTEL_MAX_CHANGE_PERCENT = min(100, max(1, int(os.getenv("WAF_INTEL_MAX_CHANGE_PERCENT", "30"))))
+INTEL_ALLOWLIST = ip_intelligence.parse_allowlist(os.getenv("WAF_INTEL_ALLOWLIST", ""))
+INTEL_ALLOWLIST_SET = frozenset(ipaddress.ip_address(value) for value in INTEL_ALLOWLIST)
+TRUSTED_PROXY_CIDRS = tuple(
+    ipaddress.ip_network(value.strip(), strict=False)
+    for value in os.getenv("WAF_INTEL_TRUSTED_PROXY_CIDRS", "").split(",")
+    if value.strip()
+)
+INTEL_SNAPSHOT = ip_intelligence.FeedSnapshot()
+INTEL_TASK = None
 ORIGIN = httpx.URL(os.environ["ORIGIN_URL"])
 CLOUD_ORIGIN = ORIGIN.scheme == "https"
 if MODE not in ("alert", "enforce") or LAYERS not in ("stateless", "both"):
@@ -38,6 +67,12 @@ if SHADOW_RULE not in ("", "missing_stock", "shadow_marker", "canary"):
     raise ValueError("Choose empty, missing_stock, shadow_marker, or canary for WAF_SHADOW_RULE")
 if CANARY_MODE not in ("off", "shadow", "alert", "enforce", "tarpit"):
     raise ValueError("Choose off, shadow, alert, enforce, or tarpit for WAF_CANARY_MODE")
+if INTEL_MODE not in ("shadow", "enforce"):
+    raise ValueError("Choose shadow or enforce for WAF_INTEL_MODE")
+if INTEL_ENABLED and not INTEL_API_KEY:
+    raise ValueError("Set IOC_API_KEY when WAF_INTEL_ENABLED=true")
+if INTEL_ENABLED and (not INTEL_URL.startswith("https://") or "@" in INTEL_URL):
+    raise ValueError("WAF_INTEL_URL must be an HTTPS URL without embedded credentials")
 if (not ORIGIN.host or ORIGIN.raw_path != b"/" or ORIGIN.userinfo or ORIGIN.fragment
         or ORIGIN.scheme not in ("http", "https")):
     raise ValueError("Use a bare HTTP or HTTPS origin without credentials")
@@ -50,6 +85,125 @@ if not CLOUD_ORIGIN and ORIGIN.host.endswith(".run.app"):
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 HOP = {b"connection", b"keep-alive", b"proxy-authenticate", b"proxy-authorization",
        b"te", b"trailer", b"transfer-encoding", b"upgrade", b"proxy-connection"}
+
+
+async def refresh_intel_once() -> None:
+    """Atomically replace the IP snapshot after a fully validated HTTPS response."""
+    headers = {"X-API-Key": INTEL_API_KEY, "Accept": "text/plain"}
+    if INTEL_SNAPSHOT.etag:
+        headers["If-None-Match"] = INTEL_SNAPSHOT.etag
+    try:
+        sent_validator = "If-None-Match" in headers
+        async with httpx.AsyncClient(timeout=10, trust_env=False, follow_redirects=False) as client:
+            async with client.stream("GET", INTEL_URL, headers=headers) as response:
+                if response.status_code == 304 and sent_validator and INTEL_SNAPSHOT.fetched_at:
+                    response_etag = response.headers.get("etag")
+                    if response_etag and response_etag != INTEL_SNAPSHOT.etag:
+                        raise ValueError("feed validator mismatch")
+                    INTEL_SNAPSHOT.fetched_at = datetime.now(timezone.utc)
+                    INTEL_SNAPSHOT.last_error = None
+                    return
+                if response.status_code != 200:
+                    raise ValueError(f"unexpected feed status {response.status_code}")
+                chunks = []
+                size = 0
+                async for chunk in response.aiter_bytes():
+                    size += len(chunk)
+                    if size > INTEL_MAX_ENTRIES * 64:
+                        raise ValueError("feed response exceeds byte limit")
+                    chunks.append(chunk)
+                body = b"".join(chunks).decode("utf-8")
+        updated = ip_intelligence.parse_ip_feed(
+            body, allowlist=INTEL_ALLOWLIST, max_entries=INTEL_MAX_ENTRIES
+        )
+        old = INTEL_SNAPSHOT.blocked
+        changed = len(updated.symmetric_difference(old))
+        if old and changed * 100 / max(1, len(old)) > INTEL_MAX_CHANGE_PERCENT:
+            raise ValueError("feed size change exceeds configured safety threshold")
+        INTEL_SNAPSHOT.blocked = updated
+        INTEL_SNAPSHOT.etag = response.headers.get("etag")
+        INTEL_SNAPSHOT.fetched_at = datetime.now(timezone.utc)
+        INTEL_SNAPSHOT.last_error = None
+        await run_in_threadpool(history.save_intel_snapshot, body, INTEL_SNAPSHOT.etag,
+                                INTEL_SNAPSHOT.fetched_at)
+    except Exception as exc:
+        INTEL_SNAPSHOT.last_error = type(exc).__name__
+        logger.warning("IP intelligence refresh failed (%s)", type(exc).__name__)
+
+
+async def _intel_refresh_loop() -> None:
+    while True:
+        await refresh_intel_once()
+        await asyncio.sleep(INTEL_REFRESH_SECONDS)
+
+
+@app.on_event("startup")
+async def start_intel_worker() -> None:
+    global INTEL_TASK
+    if INTEL_ENABLED:
+        try:
+            saved = await run_in_threadpool(history.load_intel_snapshot)
+            if saved:
+                body, etag, fetched_at = saved
+                INTEL_SNAPSHOT.blocked = ip_intelligence.parse_ip_feed(
+                    body, allowlist=INTEL_ALLOWLIST, max_entries=INTEL_MAX_ENTRIES)
+                INTEL_SNAPSHOT.etag = etag
+                INTEL_SNAPSHOT.fetched_at = fetched_at
+        except Exception as exc:
+            logger.warning("IP intelligence snapshot restore failed (%s)", type(exc).__name__)
+        INTEL_TASK = asyncio.create_task(_intel_refresh_loop())
+
+
+@app.on_event("shutdown")
+async def stop_intel_worker() -> None:
+    if INTEL_TASK:
+        INTEL_TASK.cancel()
+        try:
+            await INTEL_TASK
+        except asyncio.CancelledError:
+            pass
+
+
+def trusted_client_ip(request: Request) -> str | None:
+    """Use X-Forwarded-For only when the socket peer matches configured proxy CIDRs."""
+    peer = request.client.host if request.client else None
+    try:
+        address = ipaddress.ip_address(peer) if peer else None
+    except ValueError:
+        return None
+    if address is None:
+        return None
+    trusted = lambda candidate: any(
+        candidate.version == network.version and candidate in network
+        for network in TRUSTED_PROXY_CIDRS
+    )
+    if not trusted(address):
+        return str(address)
+    raw_values = request.headers.getlist("x-forwarded-for")
+    if not raw_values:
+        return None
+    tokens = [token.strip() for raw in raw_values for token in raw.split(",")]
+    for token in reversed(tokens):
+        try:
+            candidate = ipaddress.ip_address(token)
+        except ValueError:
+            return None
+        if not trusted(candidate):
+            return str(candidate)
+    return None
+
+
+def intel_match(client_ip: str | None) -> bool:
+    if not INTEL_ENABLED or not client_ip or not INTEL_SNAPSHOT.fetched_at:
+        return False
+    age = (datetime.now(timezone.utc) - INTEL_SNAPSHOT.fetched_at).total_seconds()
+    if age > INTEL_MAX_STALE_SECONDS:
+        return False
+    try:
+        address = ipaddress.ip_address(client_ip)
+    except ValueError:
+        return False
+    return address not in INTEL_ALLOWLIST_SET and address in INTEL_SNAPSHOT.blocked
 
 
 def clean(headers, incoming=False):
@@ -170,10 +324,23 @@ async def proxy(request: Request, path: str):
     )
     decision, counts, canary_signal = "pass", None, None
     stopped = False
+    intel_hit = intel_match(trusted_client_ip(request))
+    intel_shadow = "would-block:ip-intelligence" if intel_hit else None
+    if intel_hit:
+        logger.info(
+            "IP intelligence match mode=%s client_ip=%s snapshot_size=%d",
+            INTEL_MODE,
+            trusted_client_ip(request),
+            len(INTEL_SNAPSHOT.blocked),
+        )
     try:
         stopped, active, generation = await run_in_threadpool(history.gate)
         if stopped:
             decision = "stopped"
+        elif intel_hit and INTEL_MODE == "enforce":
+            response = JSONResponse({"blocked_by": "ip-intelligence"}, 403)
+            response.headers["X-WAF-Intel"] = "high-confidence-ip"
+            return report(response, "ip-intelligence", shadow=intel_shadow or shadow)
         elif signature:
             decision = "stateless"
         elif stock and path == "demo/missing" and active and MODE == "enforce":
@@ -298,7 +465,7 @@ async def proxy(request: Request, path: str):
         response,
         decision,
         counts,
-        shadow=shadow,
+        shadow=intel_shadow or shadow,
         canary_signal=canary_signal,
         stealth=CANARY_STEALTH and canary_signal is not None,
     )

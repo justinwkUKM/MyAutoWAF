@@ -63,3 +63,11 @@ CREATE TABLE canary_triage (
     summary text NOT NULL
 );
 CREATE INDEX canary_triage_session_idx ON canary_triage (session_hash, created_at DESC);
+
+-- Last validated IP intelligence response, retained across proxy restarts.
+CREATE TABLE intel_snapshot (
+    id boolean PRIMARY KEY CHECK (id),
+    body text NOT NULL,
+    etag text,
+    fetched_at timestamptz NOT NULL
+);

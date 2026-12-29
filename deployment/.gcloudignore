@@ -4,6 +4,7 @@
 !requirements.txt
 !demo_site.py
 !history.py
+!ip_intelligence.py
 !waf_proxy.py
 !canaries.py
 !tarpit.py

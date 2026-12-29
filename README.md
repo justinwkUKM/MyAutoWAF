@@ -137,6 +137,10 @@ MyAutoWAF separates live teaching components, complete reference code, and offli
 | **Reference engine, benchmark & capstone (`12–13`)** | **Reference implementation** | [`solutions` branch](https://github.com/justinwkUKM/MyAutoWAF/tree/solutions) | Complete pure-Python `myautowaf/` reference package, deterministic 21-day four-configuration benchmark, auditable capstone runner, and full acceptance suite. |
 | **Core lessons (`0–8`) & advanced modeling (`10–11`)** | **Simulated / Student assignment** | `lessons/`, `scripts/generate_traffic.py` on `main` | Offline alert-only exercises, PostgreSQL queries, deterministic synthetic traffic, replay gates, and second-pass build specs saved to your local `practice/` folder. |
 
+## Optional IP threat intelligence
+
+The local proxy can consume the [Agentic IoC Feed](https://ioc.waqasobeidy.com/) high-confidence IP list. It is disabled by default. Enable it in `deployment/.env` with an API key and start in `shadow` mode to review matches before opting into `enforce`. See the [feed setup and safety controls](deployment/google-cloud.md#optional-threat-intelligence-ip-feed). The proxy uses the direct socket peer unless specific trusted proxy CIDRs are configured.
+
 ## Repository map
 
 | Path / Branch | Purpose |
